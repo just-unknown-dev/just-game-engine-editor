@@ -4,8 +4,9 @@ import 'package:just_game_engine/just_game_engine.dart' as jge;
 import 'package:just_editor_core/host.dart';
 import 'dock_widgets.dart';
 
-/// The selected entity's animator while the game runs: the state it is in,
-/// its parameters as they change, and the transitions it has taken.
+/// The selected entity's animator while the game runs: the state each
+/// layer is in, its parameters as they change, and the transitions it has
+/// taken.
 class AnimatorDock extends StatefulWidget {
   const AnimatorDock({super.key, required this.scope});
 
@@ -49,7 +50,11 @@ class _AnimatorDockState extends State<AnimatorDock> {
       if (!identical(c.entity, widget.scope.sceneState.selectedEntity.value)) {
         return;
       }
-      _trail.insert(0, '${c.from.isEmpty ? 'entry' : c.from} → ${c.to}');
+      final layers = system.graphOf(c.entity)?.allLayers;
+      final layer = c.layer == 0 || layers == null || c.layer >= layers.length
+          ? ''
+          : '${layers[c.layer].name}: ';
+      _trail.insert(0, '$layer${c.from.isEmpty ? 'entry' : c.from} → ${c.to}');
       if (_trail.length > 12) _trail.removeLast();
     });
   }
@@ -74,10 +79,11 @@ class _AnimatorDockState extends State<AnimatorDock> {
     }
     final graph = _system?.graphOf(entity);
     final sprite = entity.getComponent<jge.SpriteAnimationComponent>();
-    // The clip its state plays, from the graph: the sprite's own clip field
-    // is what was authored, not what the animator chose.
-    final clip =
-        graph?.stateNamed(animator.currentState)?.clipName ?? sprite?.clip;
+    final output = animator.output;
+    // The clip its state plays, from the runtime: the sprite's own clip
+    // field is what was authored, not what the animator chose.
+    final clip = output?.base.heaviest?.clip ?? sprite?.clip;
+    final upper = [if (output != null) ...output.layers.skip(1)];
     final bound = {
       for (final p in graph?.parameters ?? const <jge.AnimatorParameter>[])
         if (p.binding != null) p.name: p.binding!,
@@ -126,6 +132,21 @@ class _AnimatorDockState extends State<AnimatorDock> {
                     ),
                 ],
               ),
+              for (final l in upper)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
+                  child: Text(
+                    '${l.name}: ${l.path.isEmpty ? 'not running' : l.path}'
+                    '${l.isEmpty ? ' (empty)' : ''}'
+                    '  ·  weight ${l.weight.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      color: l.isEmpty || l.weight <= 0
+                          ? EditorTheme.textMuted
+                          : EditorTheme.success,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
               Expanded(
                 child: DockTable<MapEntry<String, Object>>(
                   rows: animator.parameters.entries.toList(),

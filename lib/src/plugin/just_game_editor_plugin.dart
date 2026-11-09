@@ -629,6 +629,8 @@ class JustGameEditorPlugin implements EnginePlugin {
     _loaders = engine.context.overrideLoaders(
       sprites: spriteAssets,
       animatorGraphs: spriteAssets.loadGraph,
+      animatorOverrideSets: spriteAssets.loadOverrideSet,
+      animatorActions: spriteAssets.loadAction,
       timelines: spriteAssets.loadTimeline,
       tileText: spriteAssets.readText,
       prefabs: spriteAssets.loadPrefab,
@@ -996,6 +998,8 @@ class JustGameEditorPlugin implements EnginePlugin {
   static const List<String> dataJsonSuffixes = [
     '.scene.json',
     '.animator.json',
+    '.animoverride.json',
+    '.animaction.json',
     '.timeline.json',
     '.tileset.json',
     PrefabFile.ending,
@@ -1096,7 +1100,9 @@ class JustGameEditorPlugin implements EnginePlugin {
     final maps = <String>{};
     for (final path in paths) {
       final lower = path.toLowerCase();
-      if (lower.endsWith('.animator.json')) {
+      if (lower.endsWith('.animator.json') ||
+          lower.endsWith('.animoverride.json') ||
+          lower.endsWith('.animaction.json')) {
         reloadAnimators(path);
       } else if (lower.endsWith('.timeline.json')) {
         reloadTimelines(path);
@@ -1261,13 +1267,31 @@ class JustGameEditorPlugin implements EnginePlugin {
     final camera = engine.camera.mainCamera;
     if (authoring) {
       brain.driveOutput = false;
+      // The player is made at Play; until then the spawn point it will be
+      // made at stands in, so the cameras — their gizmos, the game
+      // preview — frame the shot play opens on.
+      brain.targets.standIns = _spawnPointsFor;
       if (_editorView case final view?) camera.apply(view);
     } else {
       // Leaving for a play-test remembers the view; closing the editor
       // forgets it, so reopening starts from what the game shows.
       _editorView = isVisible.value ? camera.state : null;
+      brain.targets.standIns = null;
       brain.driveOutput = true;
     }
+  }
+
+  /// The spawn points whose spawners make what [target] names — a tag the
+  /// game's spawners say they give (`Spawner.tags`) — oldest first; none
+  /// for anything else.
+  List<Entity> _spawnPointsFor(EntityTarget target) {
+    if (!target.isTag || target.value.isEmpty) return const [];
+    final spawners = scope.tags.spawnersGiving(target.value);
+    if (spawners.isEmpty) return const [];
+    return [
+      for (final spawner in spawners)
+        ...SpawnPoints.of(engine.world, spawner.id),
+    ];
   }
 
   /// The viewport split four ways (top, front, side, perspective) — while
@@ -1659,7 +1683,9 @@ class JustGameEditorPlugin implements EnginePlugin {
       engine.context.tiles.clear();
     }
     if (engine.isInitialized && engine.camera.isInitialized) {
-      engine.camera.brain.driveOutput = true;
+      engine.camera.brain
+        ..targets.standIns = null
+        ..driveOutput = true;
     }
     try {
       HardwareKeyboard.instance.removeHandler(_onHardwareKey);

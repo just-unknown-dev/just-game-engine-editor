@@ -169,6 +169,7 @@ void main() {
           ).stage,
     };
     expect(stages, {
+      'just_animator_editor': ItemStage.beta,
       'just_input_editor': ItemStage.beta,
       'just_platformer_kit': ItemStage.beta,
       'just_sprite_editor': ItemStage.beta,

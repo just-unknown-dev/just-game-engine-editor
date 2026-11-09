@@ -159,6 +159,67 @@ void main() {
       expect(problem.hint, contains('tag the frames'));
     });
 
+    test("an override set's clips are the ones checked, and an upper "
+        "layer's too", () {
+      files
+        ..['assets/goblin.animoverride.json'] = const AnimatorOverrideSet(
+          graphPath: 'assets/hero.animator.json',
+          clips: {'run': 'idle'},
+        ).encode()
+        ..['assets/striker.animator.json'] = const AnimatorGraph(
+          states: [AnimatorState(name: 'idle')],
+          layers: [
+            AnimatorLayer(
+              name: 'Upper',
+              machine: AnimatorMachine(
+                states: [AnimatorState(name: 'strike')],
+              ),
+            ),
+          ],
+        ).encode();
+      scope.world.createEntityWithComponents([
+        TransformComponent(),
+      ], name: 'Spawn');
+      final goblin = scope.world.createEntityWithComponents([
+        TransformComponent(),
+        SpriteAnimationComponent(atlasPath: 'assets/hero.json'),
+        AnimatorComponent(graphPath: 'assets/goblin.animoverride.json'),
+      ], name: 'Goblin');
+      final striker = scope.world.createEntityWithComponents([
+        TransformComponent(),
+        SpriteAnimationComponent(atlasPath: 'assets/hero.json'),
+        AnimatorComponent(graphPath: 'assets/striker.animator.json'),
+      ], name: 'Striker');
+      final problems = check();
+      expect(problems.where((p) => p.entity == goblin), isEmpty);
+      expect(
+        problems.firstWhere((p) => p.entity == striker).message,
+        contains('"strike"'),
+      );
+    });
+
+    test('an animator with nothing to drive says so; a 3-D model is '
+        'something', () {
+      scope.world.createEntityWithComponents([
+        TransformComponent(),
+      ], name: 'Spawn');
+      final alone = scope.world.createEntityWithComponents([
+        TransformComponent(),
+        AnimatorComponent(graphPath: 'assets/hero.animator.json'),
+      ], name: 'Alone');
+      expect(
+        check().firstWhere((p) => p.entity == alone).message,
+        contains('nothing for it to drive'),
+      );
+      scope.world.context.animationTargets.register(_ModelTarget());
+      final model = scope.world.createEntityWithComponents([
+        TransformComponent(),
+        _Model(),
+        AnimatorComponent(graphPath: 'assets/hero.animator.json'),
+      ], name: 'Model');
+      expect(check().where((p) => p.entity == model), isEmpty);
+    });
+
     test('references to nobody, cameras following nothing, art with nowhere '
         'to be', () {
       scope.world
@@ -362,4 +423,12 @@ void main() {
       expect(find('Missing.field > 1'), isEmpty);
     });
   });
+}
+
+/// Stands in for a 3-D model an animator drives.
+class _Model extends Component {}
+
+final class _ModelTarget extends AnimationTarget {
+  @override
+  bool drives(Entity entity) => entity.hasComponent<_Model>();
 }

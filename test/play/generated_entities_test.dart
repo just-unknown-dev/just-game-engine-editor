@@ -179,7 +179,7 @@ void main() {
       for (final path in [
         'assets/scenes/level_01.scene.json',
         'assets/scenes/scenes.json',
-        'assets/sprites/player.animator.json',
+        'assets/animators/player.animator.json',
         'assets/timelines/coin.timeline.json',
       ]) {
         expect(

@@ -90,6 +90,48 @@ void main() {
       expect(output().position, const Offset(5, 5), reason: 'only thinking');
     }, timeout: bootTimeout);
 
+    test('authoring, a camera following the player frames the spawn point '
+        'the player will be made at; Play follows the player', () {
+      plugin.scope.spawners.value = [
+        Spawner(
+          id: 'player',
+          tags: const {'player'},
+          spawn: (world, point) => world.createEntityWithComponents([
+            TransformComponent(position: Vector3(1300, 200, 0)),
+            TagComponent('player'),
+          ], name: 'Player'),
+        ),
+      ];
+      engine.world.createEntityWithComponents([
+        TransformComponent(position: Vector3(1200, 200, 0)),
+        SpawnComponent(spawner: 'player'),
+      ], name: 'PlayerSpawn');
+      engine.world.createEntityWithComponents([
+        TransformComponent(position: Vector3(-500, -500, 0)),
+        VirtualCameraComponent(follow: const EntityTarget.tag('player')),
+        CameraFramingComponent(
+          deadZoneWidth: 0,
+          deadZoneHeight: 0,
+          dampingX: 0,
+          dampingY: 0,
+        ),
+      ], name: 'Main');
+
+      plugin.setVisible(true);
+      plugin.update(1 / 60);
+      expect(brain().liveState?.position, const Offset(1200, 200));
+
+      plugin.playController.play();
+      expect(brain().targets.standIns, isNull, reason: 'the game has none');
+      engine.world.update(1 / 60);
+      expect(output().position, const Offset(1300, 200));
+
+      plugin.playController.stop();
+      expect(brain().targets.standIns, isNotNull);
+      plugin.setVisible(false);
+      expect(brain().targets.standIns, isNull);
+    }, timeout: bootTimeout);
+
     test('the game preview is drawn without disturbing the editor view', () {
       shot('Main', const Offset(2000, 1000), zoom: 3);
       plugin.setVisible(true);

@@ -203,7 +203,7 @@ packages:
       path: "../../just_asset_store"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.1"
   just_audio_engine:
     dependency: "direct overridden"
     description:
@@ -231,7 +231,7 @@ packages:
       path: "../../just_core_cli"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   just_dart:
     dependency: "direct overridden"
     description:
@@ -275,28 +275,28 @@ packages:
       path: "../../just_editor_core"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   just_game_engine:
     dependency: "direct main"
     description:
       path: "../../just_game_engine"
       relative: true
     source: path
-    version: "2.0.0"
+    version: "2.1.0"
   just_game_engine_editor:
     dependency: "direct main"
     description:
       path: ".."
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   just_game_engine_formats:
     dependency: "direct overridden"
     description:
       path: "../../just_game_engine_formats"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.4.0"
   just_gamepads:
     dependency: "direct overridden"
     description:
@@ -310,7 +310,7 @@ packages:
       path: "../../just_graphics_engine"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.1.0"
   just_inputs:
     dependency: "direct overridden"
     description:

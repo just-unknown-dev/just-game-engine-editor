@@ -19,7 +19,9 @@ extension PluginAssetReloads on JustGameEditorPlugin {
   @internal
   void reloadAsset(String path) {
     final lower = path.toLowerCase();
-    if (lower.endsWith('.animator.json')) {
+    if (lower.endsWith('.animator.json') ||
+        lower.endsWith('.animoverride.json') ||
+        lower.endsWith('.animaction.json')) {
       reloadAnimators(path);
     } else if (lower.endsWith('.timeline.json')) {
       reloadTimelines(path);

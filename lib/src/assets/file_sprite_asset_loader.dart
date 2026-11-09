@@ -168,6 +168,32 @@ class FileSpriteAssetLoader extends SpriteAssetLoader {
     return AnimatorGraph.parse(await file.readAsString());
   }
 
+  /// An override set (`.animoverride.json`), from the project's files;
+  /// never cached here, as [loadGraph]'s graphs are not.
+  Future<AnimatorOverrideSet> loadOverrideSet(String path) =>
+      loads.track(_readOverrideSet(path));
+
+  Future<AnimatorOverrideSet> _readOverrideSet(String path) async {
+    final file = _file(path);
+    if (!await file.exists()) {
+      return AnimatorOverrideSet.parse(await _bundle.loadString(path));
+    }
+    return AnimatorOverrideSet.parse(await file.readAsString());
+  }
+
+  /// An action (`.animaction.json`), from the project's files; the
+  /// animator system keeps what it reads until told to reload.
+  Future<AnimatorAction> loadAction(String path) =>
+      loads.track(_readAction(path));
+
+  Future<AnimatorAction> _readAction(String path) async {
+    final file = _file(path);
+    if (!await file.exists()) {
+      return AnimatorAction.parse(await _bundle.loadString(path));
+    }
+    return AnimatorAction.parse(await file.readAsString());
+  }
+
   /// A timeline, from the project's files; the timeline system keeps what
   /// it loads until told to reload.
   Future<TimelineAsset> loadTimeline(String path) =>

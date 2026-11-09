@@ -49,13 +49,26 @@ extension PluginGamePreview on JustGameEditorPlugin {
       Radius.circular((style.cornerRadius - style.padding).clamp(2.0, 12.0)),
     );
     final view = camera.state;
+    // The game's clear colour, not the editor's backdrop, which stands in
+    // for it while authoring.
+    final backdrop = _gameBackdrop ?? engine.rendering.backgroundColor;
     canvas
       ..save()
       ..clipRRect(viewFrame)
-      ..drawRect(viewRect, Paint()..color = const Color(0xFF0E1216))
+      ..drawRect(viewRect, Paint()..color = backdrop)
       ..translate(viewRect.left, viewRect.top);
     camera.apply(shot);
     try {
+      // The backgrounds drawn in screen space (parallax images), behind
+      // everything, as the game draws them — scrolled for the shot.
+      canvas
+        ..save()
+        ..scale(viewRect.width / size.width);
+      try {
+        engine.rendering.backgroundHooks(canvas, size);
+      } finally {
+        canvas.restore();
+      }
       // A 3-D backend's image first, as the game draws it — in space made
       // at the panel's own size (it has the canvas's shape), not a second
       // full-size picture scaled down every frame, as the split panes do.

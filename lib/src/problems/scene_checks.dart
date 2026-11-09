@@ -191,25 +191,28 @@ abstract final class SceneChecks {
 
   static List<SceneProblem> animatorClips(ValidationContext context) {
     final out = <SceneProblem>[];
+    final targets = context.world.context.animationTargets;
     for (final entity in context.world.entities) {
       final animator = entity.getComponent<jge.AnimatorComponent>();
-      final sprite = entity.getComponent<jge.SpriteAnimationComponent>();
       if (animator == null || animator.graphPath.trim().isEmpty) continue;
-      if (sprite == null) {
+      if (targets.targetFor(entity) == null) {
         out.add(
           SceneProblem(
             entity: entity,
             message:
-                '${_nameOf(entity)} has an Animator but no Sprite Animation '
-                'for it to drive.',
+                '${_nameOf(entity)} has an Animator but nothing for it to '
+                'drive: a Sprite Animation, or a model with an Animation '
+                'Player.',
           ),
         );
         continue;
       }
-      final graphJson = context.readJson(animator.graphPath.trim());
+      // A 3-D model's clips are in its model file: not checked here.
+      final sprite = entity.getComponent<jge.SpriteAnimationComponent>();
+      if (sprite == null) continue;
+      final graph = _graphOf(context, animator.graphPath.trim());
       final atlasJson = context.readJson(sprite.atlasPath.trim());
-      if (graphJson == null || atlasJson == null) continue; // missingAssets
-      final graph = jge.AnimatorGraph.fromJson(graphJson);
+      if (graph == null || atlasJson == null) continue; // missingAssets
       final meta = atlasJson['meta'];
       final tags = meta is Map ? meta['frameTags'] : null;
       final clips = <String>{
@@ -219,8 +222,8 @@ abstract final class SceneChecks {
         if (atlasJson['clips'] case final Map legacy) ...legacy.keys.cast(),
       };
       final missing = [
-        for (final s in graph.states)
-          if (!clips.contains(s.clipName)) s.clipName,
+        for (final clip in graph.clips)
+          if (!clips.contains(clip)) clip,
       ];
       if (missing.isEmpty) continue;
       out.add(
@@ -239,6 +242,26 @@ abstract final class SceneChecks {
       );
     }
     return out;
+  }
+
+  /// The graph an animator naming [path] runs — an override set's graph
+  /// with its clips — or null when it can't be read (missingAssets says
+  /// so).
+  static jge.AnimatorGraph? _graphOf(ValidationContext context, String path) {
+    try {
+      if (jge.AnimatorOverrideSet.isOverrideSet(path)) {
+        final setJson = context.readJson(path);
+        if (setJson == null) return null;
+        final set = jge.AnimatorOverrideSet.fromJson(setJson);
+        final graphJson = context.readJson(set.graphPath);
+        if (graphJson == null) return null;
+        return set.applyTo(jge.AnimatorGraph.fromJson(graphJson));
+      }
+      final graphJson = context.readJson(path);
+      return graphJson == null ? null : jge.AnimatorGraph.fromJson(graphJson);
+    } on FormatException {
+      return null;
+    }
   }
 
   static List<SceneProblem> camerasWithoutTargets(ValidationContext context) =>
