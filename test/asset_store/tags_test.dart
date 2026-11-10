@@ -178,4 +178,35 @@ void main() {
       'just_world_builder_kit': ItemStage.beta,
     });
   });
+
+  test('every first-party plugin in the template names the engine and editor '
+      'ranges it works with, and this editor is in them', () {
+    final plugins = Directory('../../plugins');
+    if (!plugins.existsSync()) return; // the editor checked out on its own
+    final editor = Version.parse(
+      RegExp(
+        r'^version:\s*(\S+)',
+        multiLine: true,
+      ).firstMatch(File('pubspec.yaml').readAsStringSync())![1]!,
+    );
+    final checked = <String>[];
+    for (final d in plugins.listSync().whereType<Directory>()) {
+      final file = File('${d.path}/just_store.json');
+      if (!file.existsSync()) continue;
+      final m = ItemManifest.parse(file.readAsStringSync());
+      expect(
+        Requirements.problems(m.requires, m.kind, system: m.system),
+        isEmpty,
+        reason: m.id,
+      );
+      expect(
+        m.requires[Requirements.editor]!.allows(editor),
+        isTrue,
+        reason:
+            '${m.id} works with the editor ${m.requires[Requirements.editor]}',
+      );
+      checked.add(m.id);
+    }
+    expect(checked, hasLength(7));
+  });
 }

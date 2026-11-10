@@ -218,10 +218,11 @@ class StoreController extends ChangeNotifier {
     return Planner(c.catalog, s);
   }
 
-  /// A newer version of [id] than the one installed, when there is one.
+  /// A newer version of [id] than the one installed, made for this
+  /// project's engine and editor, when there is one.
   StoreItemVersion? updateFor(String id) => _planner?.availableUpdate(id);
 
-  /// The installed items with a newer version available.
+  /// The installed items with a newer version available that fits.
   List<String> get updates => [
     for (final id in _lock.items.keys)
       if (_lock.items[id]!.origin == ItemOrigin.vendored &&
@@ -281,12 +282,16 @@ class StoreController extends ChangeNotifier {
       ItemSource.of(entry: entry, installed: _lock.items[entry.item.id]);
 
   /// Whether browsing lists [item]: an experimental one only when
-  /// [showExperimental] is on, a deprecated one only to a search.
-  bool _browses(StoreItem item) => switch (item.stage) {
-    ItemStage.experimental => showExperimental,
-    ItemStage.deprecated => query.trim().isNotEmpty,
-    _ => true,
-  };
+  /// [showExperimental] is on; a deprecated one, or one with no version
+  /// made for this project's engine and editor, only to a search.
+  bool _browses(StoreItem item) {
+    if (!fits(item.id)) return query.trim().isNotEmpty;
+    return switch (item.stage) {
+      ItemStage.experimental => showExperimental,
+      ItemStage.deprecated => query.trim().isNotEmpty,
+      _ => true,
+    };
+  }
 
   void select(String? id) {
     selected = id;
@@ -365,10 +370,32 @@ class StoreController extends ChangeNotifier {
   InstallPlan? planInstall(String id, {Version? version}) =>
       _planner?.install(id, version: version);
 
-  /// The versions of [id] that can be installed, newest first.
+  /// The versions of [id] this project can install — those made for its
+  /// engine and editor — newest first. The others are never offered.
   List<StoreItemVersion> versionsOf(String id) =>
-      (entry(id)?.item.available.toList() ?? <StoreItemVersion>[])
-        ..sort((a, b) => b.version.compareTo(a.version));
+      _planner?.versionsFor(id) ?? const [];
+
+  /// The version of [id] a plain install picks: the newest made for this
+  /// project's engine and editor. Null when none is.
+  StoreItemVersion? pick(String id) => _planner?.pick(id);
+
+  /// Whether [id] has a version made for this project's engine and editor
+  /// (so it is listed and can be installed). True until the catalogs and
+  /// the project are read.
+  bool fits(String id) => _planner == null || pick(id) != null;
+
+  /// Why [version] of [id] can't go into this project, in a sentence; null
+  /// when it can.
+  String? problemWith(String id, StoreItemVersion version) =>
+      _planner?.problemWith(id, version);
+
+  /// Why the newest version of [id] can't go into this project, when it
+  /// can't.
+  String? newestProblem(String id) => _planner?.newestProblem(id);
+
+  /// The engine, editor, Flutter and Dart versions this project runs, as
+  /// pub resolved them; null until the project is read.
+  ProjectVersions? get projectVersions => _state?.versions;
 
   /// Plans updating [id].
   InstallPlan? planUpdate(String id) => _planner?.update(id);

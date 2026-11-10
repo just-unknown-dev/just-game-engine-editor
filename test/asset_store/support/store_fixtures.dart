@@ -54,7 +54,23 @@ class Item {
     ItemStage? stage,
     this.replacedBy,
     this.published,
-  }) : _stage = stage;
+    Map<String, String>? requires,
+    this.versionRequires = const {},
+  }) : _stage = stage,
+       _requires = requires;
+
+  final Map<String, String>? _requires;
+
+  /// What every version needs of the project: for a plugin, unless given,
+  /// [hostRanges], which [projectDir]'s engine and editor are in.
+  Map<String, String> get requires =>
+      _requires ?? (kind.isPlugin ? hostRanges : const {});
+
+  /// What some versions need instead of [requires], by version.
+  final Map<String, Map<String, String>> versionRequires;
+
+  /// What version [v] needs of the project.
+  Map<String, String> requiresOf(String v) => versionRequires[v] ?? requires;
 
   final ItemStage? _stage;
 
@@ -104,6 +120,7 @@ SourceConfig buildCatalog(Directory dir, List<Item> items) {
               'category': item.category,
               'stage': ?item.stage?.id,
               'replacedBy': ?item.replacedBy,
+              if (item.requiresOf(v).isNotEmpty) 'requires': item.requiresOf(v),
               if (content)
                 'content': {
                   'assetFolders': ['sprites/'],
@@ -138,6 +155,7 @@ SourceConfig buildCatalog(Directory dir, List<Item> items) {
         },
         'stage': ?item.stage?.id,
         'replacedBy': ?item.replacedBy,
+        if (item.requiresOf(v).isNotEmpty) 'requires': item.requiresOf(v),
       });
     }
     out.add({
@@ -185,14 +203,47 @@ SourceConfig standardCatalog() => buildCatalog(tempDir('catalog'), const [
   ),
 ]);
 
+/// The engine and editor ranges every test plugin names unless told
+/// otherwise: [projectDir]'s engine and editor are in both.
+const Map<String, String> hostRanges = {
+  'just_game_engine': '^2.1.0',
+  'just_game_engine_editor': '^0.2.0',
+};
+
 /// A Just Game Engine project folder with a pubspec: the store generates
-/// its registry files only where the engine and the editor are.
-Directory projectDir() {
+/// its registry files only where the engine and the editor are. Pub
+/// resolved it with engine [engine] and editor [editor] (in [hostRanges]).
+Directory projectDir({String engine = '2.1.3', String editor = '0.2.0'}) {
   final dir = tempDir('project');
   File('${dir.path}/pubspec.yaml').writeAsStringSync(
     'name: app\npublish_to: none\nenvironment:\n  sdk: ^3.0.0\n'
     'dependencies:\n  just_game_engine: any\n'
     'dev_dependencies:\n  just_game_engine_editor: any\n',
   );
+  File('${dir.path}/.dart_tool/package_graph.json')
+    ..createSync(recursive: true)
+    ..writeAsStringSync(
+      jsonEncode({
+        'roots': ['app'],
+        'packages': [
+          {
+            'name': 'app',
+            'version': '1.0.0',
+            'dependencies': ['just_game_engine'],
+            'devDependencies': ['just_game_engine_editor'],
+          },
+          {
+            'name': 'just_game_engine',
+            'version': engine,
+            'dependencies': <String>[],
+          },
+          {
+            'name': 'just_game_engine_editor',
+            'version': editor,
+            'dependencies': <String>[],
+          },
+        ],
+      }),
+    );
   return dir;
 }

@@ -203,7 +203,7 @@ packages:
       path: "../../just_asset_store"
       relative: true
     source: path
-    version: "0.3.1"
+    version: "0.4.0"
   just_audio_engine:
     dependency: "direct overridden"
     description:

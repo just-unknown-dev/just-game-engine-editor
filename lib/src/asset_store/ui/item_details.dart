@@ -50,9 +50,13 @@ class _ItemDetailsState extends State<ItemDetails> {
         ? const <StoreItemVersion>[]
         : c.versionsOf(id);
     final have = installed == null ? null : Version.tryParse(installed.version);
-    // The version described: the one picked, else the newest.
+    // The version described: the one picked, else the one Install takes
+    // (the newest made for this project's engine and editor), else the
+    // newest, which the note below says is not for this project.
     final shown =
-        (_picked == null ? null : item.versionOf(_picked!)) ?? item.latest;
+        (_picked == null ? null : item.versionOf(_picked!)) ??
+        c.pick(id) ??
+        item.latest;
     final update = installed == null || linked ? null : c.updateFor(id);
 
     return Container(
@@ -104,6 +108,7 @@ class _ItemDetailsState extends State<ItemDetails> {
                   ],
                 ),
                 ..._stageNote(item),
+                if (listed != null) ..._fitNote(),
                 if (item.summary.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -172,7 +177,7 @@ class _ItemDetailsState extends State<ItemDetails> {
                       onTap: () => c.select(d.key),
                     ),
                   for (final r in shown.requires.entries)
-                    Text('${_requirement(r.key)} ${r.value}', style: _muted),
+                    _requirement(r.key, r.value),
                   if (shown.nativePlugins.isNotEmpty)
                     Text(
                       'Native plugins: ${shown.nativePlugins.join(', ')}',
@@ -325,6 +330,41 @@ class _ItemDetailsState extends State<ItemDetails> {
     ),
   );
 
+  /// What [shown] needs of the project, with what the project has: red when
+  /// it doesn't meet it.
+  Widget _requirement(String name, VersionConstraint constraint) {
+    final project = c.projectVersions;
+    final have = project?[name];
+    final met = project?.meets(name, constraint) ?? true;
+    return Text(
+      [
+        '${Requirements.label(name)} $constraint',
+        if (have != null)
+          'this project has $have'
+        else if (!met)
+          'this project has none',
+      ].join(' · '),
+      style: met ? _muted : _muted.copyWith(color: EditorTheme.error),
+    );
+  }
+
+  /// Why the newest version can't go into this project, when it can't: red
+  /// when no version can, a note when an older one can.
+  List<Widget> _fitNote() {
+    final why = c.newestProblem(id);
+    if (why == null) return const [];
+    final fits = c.pick(id) != null;
+    return [
+      const SizedBox(height: 10),
+      _StageNote(
+        color: fits ? EditorTheme.info : EditorTheme.error,
+        text: fits
+            ? 'The newest version is not for this project. $why'
+            : "No version is made for this project's engine and editor. $why",
+      ),
+    ];
+  }
+
   List<Widget> _stageNote(StoreItem item) => switch (item.stage) {
     ItemStage.deprecated => [
       const SizedBox(height: 10),
@@ -422,16 +462,20 @@ class _ItemDetailsState extends State<ItemDetails> {
     if (installed == null) {
       final paid = shown?.access == AccessLevel.entitled;
       final picked = _picked != null && shown != null;
+      // Only a version made for this project's engine and editor.
+      final fits = shown != null && c.problemWith(id, shown) == null;
       return [
         EditorButton(
           label: paid
               ? 'Paid items are coming soon'
+              : !fits
+              ? 'Not for this project'
               : picked
               ? 'Install ${shown.version}'
               : 'Install',
-          icon: Icons.download_rounded,
+          icon: fits ? Icons.download_rounded : Icons.block_rounded,
           kind: EditorButtonKind.primary,
-          onPressed: busy || paid || shown == null || c.entry(id) == null
+          onPressed: busy || paid || !fits || c.entry(id) == null
               ? null
               : () => runPlan(
                   context,
@@ -501,14 +545,6 @@ class _ItemDetailsState extends State<ItemDetails> {
         ),
     ];
   }
-
-  static String _requirement(String name) => switch (name) {
-    'sdk' => 'Dart',
-    'flutter' => 'Flutter',
-    'just_game_engine' => 'Just Game Engine',
-    'just_game_engine_editor' => 'Just Game Engine Editor',
-    _ => name,
-  };
 
   static String _date(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-'

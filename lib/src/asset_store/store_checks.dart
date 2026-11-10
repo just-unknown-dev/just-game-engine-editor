@@ -114,6 +114,34 @@ class StoreChecks {
       }
     }
 
+    // An installed plugin made for another engine or editor than the one
+    // the project runs now: the engine was upgraded since, say.
+    final versions = ProjectState.readVersions(project);
+    if (versions.resolved) {
+      for (final MapEntry(key: id, value: m) in manifests.entries) {
+        if (lock.items[id]!.origin != ItemOrigin.vendored ||
+            !Requirements.areNeeded(m.kind, system: m.system)) {
+          continue;
+        }
+        for (final name in Requirements.forPlugins) {
+          final range = m.requires[name];
+          if (range == null || versions.meets(name, range)) continue;
+          final label = Requirements.label(name);
+          out.add(
+            SceneProblem(
+              message:
+                  '${m.name} ${m.version} works with $label $range; this '
+                  'project has ${versions[name] ?? 'none'}.',
+              hint:
+                  'Update it in the Asset Store, or use a $label it works '
+                  'with.',
+            ),
+          );
+          break;
+        }
+      }
+    }
+
     final catalog = controller.catalog?.catalog;
     if (catalog != null) {
       for (final e in lock.items.entries) {

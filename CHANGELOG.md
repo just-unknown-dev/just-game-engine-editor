@@ -2,12 +2,18 @@
 
 ## 0.2.0
 
-For the Animator (`just_animator_editor`) and just_game_engine 2.1's animator: override sets and actions are read from the project's files, and the checks and the Animator dock know layers.
+For the Animator (`just_animator_editor`) and just_game_engine 2.1's animator: override sets and actions are read from the project's files, and the checks and the Animator dock know layers. The Asset Store offers only plugin versions made for the project's engine and editor.
 
 ### Added
 
 - Override sets (`.animoverride.json`) and actions (`.animaction.json`) are read from the project's files while a scene is edited and played (`FileSpriteAssetLoader.loadOverrideSet`, `loadAction`), and read again when saved; neither is taken for a sprite atlas.
 - The Animator dock shows each upper layer's state, and a trail named by layer.
+- **The Asset Store offers only what fits the project's engine and editor** (just_asset_store 0.4.0: every plugin version names the `just_game_engine` and `just_game_engine_editor` ranges it works with):
+  - the version menu lists only versions made for the engine and editor the project resolved, and the details describe the one Install takes;
+  - an item with no such version is listed only to a search, with a "Not for this project" pill, a note saying why ("Old Kit 1.0.0 needs Just Game Engine Editor ^0.1.0; this project has 0.2.0.") and Install turned off; when only its newest doesn't fit, a note says what that one needs;
+  - "Needs" shows each range beside the project's version, in red when it isn't met;
+  - updates, and the Updates page, offer only versions that fit;
+  - the Problems dock warns when an installed plugin no longer fits (the engine was upgraded since, say).
 
 ### Fixed
 
@@ -17,7 +23,7 @@ For the Animator (`just_animator_editor`) and just_game_engine 2.1's animator: o
 
 ### Changed
 
-- Needs just_game_engine ^2.1.0, just_game_engine_formats ^0.4.0 and just_editor_core ^0.2.0.
+- Needs just_game_engine ^2.1.0, just_game_engine_formats ^0.4.0, just_editor_core ^0.2.0 and just_asset_store ^0.4.0.
 
 ## 0.1.0
 

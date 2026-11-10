@@ -504,8 +504,9 @@ class _SidebarRow extends StatelessWidget {
   );
 }
 
-/// One item in the grid: its picture (with whether it is installed), name,
-/// maker, a line about it, and where it comes from and how finished it is.
+/// One item in the grid: its picture (with whether it is installed, or not
+/// made for this project's engine and editor), name, maker, a line about
+/// it, and where it comes from and how finished it is.
 @internal
 class ItemCard extends StatelessWidget {
   const ItemCard({super.key, required this.controller, required this.entry});
@@ -562,6 +563,14 @@ class ItemCard extends StatelessWidget {
                         icon: Icons.check_rounded,
                         label: 'Installed',
                         color: EditorTheme.success,
+                      )
+                    // Listed only to a search: no version is made for this
+                    // project's engine and editor.
+                    else if (installed == null && !c.fits(item.id))
+                      _StatePill(
+                        icon: Icons.block_rounded,
+                        label: 'Not for this project',
+                        color: EditorTheme.warning,
                       ),
                   ],
                 ),
@@ -710,12 +719,17 @@ class _StatePill extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 3),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: EditorMetrics.fontLabel,
-              fontWeight: FontWeight.w600,
+          // A long label on a narrow card ends in an ellipsis.
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: EditorMetrics.fontLabel,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

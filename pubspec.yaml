@@ -65,7 +65,7 @@ dependencies:
   # The Asset Store's core: catalogs, downloads, checks and installs, the
   # same code `just store …` runs. The editor's store window drives it to
   # add plugins, kits and assets to a project.
-  just_asset_store: ^0.3.0
+  just_asset_store: ^0.4.0
   # The renderer itself, past what the engine's 3-D library shows a game:
   # model cooking and glTF import, thumbnails and previews drawn into
   # views of their own (and, in the tests, GPU checks and pixel reads).
