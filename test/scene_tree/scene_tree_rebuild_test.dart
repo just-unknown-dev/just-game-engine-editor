@@ -95,4 +95,61 @@ void main() {
     await tester.pump();
     expect(find.text('Barrel'), findsOneWidget);
   });
+
+  testWidgets('a selection builds only the rows it changes, and brings '
+      'its row into view', (tester) async {
+    var built = 0;
+    final scope = testScope(modules: [_RowCounter(() => built++)]);
+    final ops = EntityOps(
+      scope: scope,
+      world: () => scope.world,
+      sceneState: scope.sceneState,
+      camera: () => GameCameraEditorView.of(OutputCamera()),
+    );
+    final controller = SceneTreeController(world: () => scope.world);
+    addTearDown(controller.dispose);
+    scope.sceneState.openScene(EditorScene(name: 'level'));
+    final crates = [
+      for (var i = 0; i < 40; i++)
+        scope.world.createEntityWithComponents([
+          TransformComponent(),
+        ], name: 'Crate $i'),
+    ];
+    for (final c in crates) {
+      scope.sceneState.registerEntity(c);
+    }
+
+    tester.view.physicalSize = const Size(300, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SceneTreePanel(
+            scope: scope,
+            entities: ops,
+            controller: controller,
+            onFocusEntity: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    built = 0;
+    scope.sceneState.selectEntity(crates[1]);
+    await tester.pump();
+    expect(built, 1, reason: 'only the row selected now');
+    built = 0;
+    scope.sceneState.selectEntity(crates[2]);
+    await tester.pump();
+    expect(built, 2, reason: 'the row selected before, and the one now');
+
+    // A row out of view: scrolled to.
+    expect(find.text('Crate 39'), findsNothing);
+    scope.sceneState.selectEntity(crates[39]);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Crate 39'), findsOneWidget);
+  });
 }

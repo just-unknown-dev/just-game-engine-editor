@@ -90,8 +90,24 @@ extension PluginGamePreview on JustGameEditorPlugin {
             ..save()
             ..scale(viewRect.width / size.width);
         }
+        // Rendered a few times a second (gamePreviewInterval); between, the
+        // last image again — at once whenever the panel changes size.
+        final reuse =
+            _previewClock.isRunning &&
+            _previewClock.elapsed < JustGameEditorPlugin.gamePreviewInterval &&
+            _previewRendered == frame.viewportSize;
+        var rendered = false;
         for (final renderer in renderers) {
-          if (renderer.enabled) renderer.render(canvas, frame);
+          if (!renderer.enabled) continue;
+          if (reuse && renderer.redrawLast(canvas, frame)) continue;
+          renderer.render(canvas, frame);
+          rendered = true;
+        }
+        if (rendered) {
+          _previewClock
+            ..reset()
+            ..start();
+          _previewRendered = frame.viewportSize;
         }
         if (frame.isPlanar) canvas.restore();
       }

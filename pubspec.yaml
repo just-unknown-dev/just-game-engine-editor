@@ -69,7 +69,7 @@ dependencies:
   # The renderer itself, past what the engine's 3-D library shows a game:
   # model cooking and glTF import, thumbnails and previews drawn into
   # views of their own (and, in the tests, GPU checks and pixel reads).
-  just_graphics_engine: ^0.1.0
+  just_graphics_engine: ^0.2.0
 
 dev_dependencies:
   just_colours: ^0.2.0

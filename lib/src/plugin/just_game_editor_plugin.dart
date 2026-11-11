@@ -1365,6 +1365,16 @@ class JustGameEditorPlugin implements EnginePlugin {
   // The preview's own view, kept so a 3-D backend keeps one surface for it.
   final FrameView _previewFrame = FrameView();
 
+  /// How often the game camera's preview renders the 3-D scene again; in
+  /// between it shows the image it rendered last. A small panel showing
+  /// the shot being composed needs no more, and rendering the level a
+  /// second time every frame cost as much as the view itself.
+  static const Duration gamePreviewInterval = Duration(milliseconds: 50);
+
+  // When the preview last rendered the 3-D scene, and at what size.
+  final Stopwatch _previewClock = Stopwatch();
+  Size _previewRendered = Size.zero;
+
   /// Asks whether to open [sceneName] from a backup of changes that were
   /// never saved, made at [when]: true recovers them, false opens the file
   /// and sets the backup aside, null opens the file and asks again next

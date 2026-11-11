@@ -221,3 +221,75 @@ extension _SceneTreeRows on _SceneTreePanelState {
     );
   }
 }
+
+/// Builds one entity's row again when the selection changes what the row
+/// shows: when it is selected now or was before. A row selected before
+/// and after is built again too, because its drag carries the whole
+/// selection, which changed. Every other row is left alone, so a click
+/// costs two rows, not the whole list.
+class _RowSelection extends StatefulWidget {
+  const _RowSelection({
+    required this.sceneState,
+    required this.id,
+    required this.builder,
+  });
+
+  final EditorSceneState sceneState;
+  final jge.EntityId id;
+  final WidgetBuilder builder;
+
+  @override
+  State<_RowSelection> createState() => _RowSelectionState();
+}
+
+class _RowSelectionState extends State<_RowSelection> {
+  late bool _selected = _isSelected();
+
+  bool _isSelected() =>
+      widget.sceneState.selectedEntity.value?.id == widget.id ||
+      widget.sceneState.isInMultiSelection(widget.id);
+
+  @override
+  void initState() {
+    super.initState();
+    _listen(widget.sceneState);
+  }
+
+  @override
+  void didUpdateWidget(_RowSelection old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.sceneState, widget.sceneState)) {
+      _stop(old.sceneState);
+      _listen(widget.sceneState);
+    }
+    // The list reuses rows by place: this one may be another entity's now.
+    _selected = _isSelected();
+  }
+
+  @override
+  void dispose() {
+    _stop(widget.sceneState);
+    super.dispose();
+  }
+
+  void _listen(EditorSceneState s) {
+    s.selectedEntity.addListener(_changed);
+    s.multiSelectedIds.addListener(_changed);
+  }
+
+  void _stop(EditorSceneState s) {
+    s.selectedEntity.removeListener(_changed);
+    s.multiSelectedIds.removeListener(_changed);
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    final now = _isSelected();
+    if (!now && !_selected) return;
+    _selected = now;
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}

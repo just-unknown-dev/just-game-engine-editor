@@ -222,6 +222,14 @@ class DockStatusStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isOpen = controller.activeDock != null;
+    // A node of its own for screen readers. The frame rate changes many
+    // times a second; laying its text out again marks what is around it
+    // for them, and without a boundary here that was the whole editor's
+    // accessibility tree worked out again, a tenth of an idle frame.
+    return Semantics(container: true, child: _strip(isOpen));
+  }
+
+  Widget _strip(bool isOpen) {
     return Material(
       color: EditorTheme.surfaceDarker,
       child: InkWell(

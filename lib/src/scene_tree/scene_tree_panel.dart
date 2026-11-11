@@ -271,6 +271,16 @@ class _SceneTreePanelState extends State<SceneTreePanel> {
     // layer row.
     _tree.pickedLayer.value = null;
     _tree.reveal(selected.id);
+    // The list isn't built again for a new selection, only the rows whose
+    // look it changes are ([_RowSelection]). So its row is brought into
+    // view here, once the frame is laid out. A reveal that opened a row
+    // builds the list, which takes the target itself first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = _tree.takeScrollTarget();
+      if (target != null) _tree.scrollToIndex(_tree.rows.indexOf(target));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -292,11 +302,11 @@ class _SceneTreePanelState extends State<SceneTreePanel> {
           builder: (context, _) => _filterChips(_tree.filter.value),
         ),
         Expanded(
+          // Not the selection: a click rebuilds only the rows it changes
+          // ([_RowSelection]), not the whole list.
           child: SignalConsumer(
             signals: [
               _sceneState.activeScene,
-              _sceneState.selectedEntity,
-              _sceneState.multiSelectedIds,
               _rowsTick,
               _sceneState.selectable,
               widget.scope.view.pinned,
@@ -439,6 +449,16 @@ class _SceneTreePanelState extends State<SceneTreePanel> {
       );
     }
     final entity = row.entity;
+    return _RowSelection(
+      sceneState: _sceneState,
+      id: entity.id,
+      builder: (_) => _entityRow(tree, row, entity),
+    );
+  }
+
+  /// [entity]'s row: built again by its [_RowSelection] when the selection
+  /// changes what it shows, and with the list otherwise.
+  Widget _entityRow(SceneTree tree, TreeRow row, jge.Entity entity) {
     final selected = _sceneState.selectedEntity.value?.id == entity.id;
     final reachable = _sceneState.canSelect(entity);
 

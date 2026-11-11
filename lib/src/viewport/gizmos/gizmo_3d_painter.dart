@@ -488,24 +488,30 @@ void paintPlaneGrid(
   // segment was some two thousand draws a frame, and the raster thread's
   // time with the designer open tripled.
   final segments = <Paint, List<double>>{};
+  // Two thousand points a frame: put on the screen with the view's camera
+  // read once, not looked up for each.
+  final projector = ScreenProjector(view);
+  final at = Float32List(4);
   void line(Vector3 a, Vector3 b, Paint paint) {
     // In pieces, so a line reaching behind the viewer keeps its front part.
     const pieces = 10;
     final into = segments.putIfAbsent(paint, () => <double>[]);
-    Offset? last;
+    var hasLast = false;
     for (var k = 0; k <= pieces; k++) {
       final t = k / pieces;
-      final p = view.projectToScreen(
-        Vector3(
-          a.x + (b.x - a.x) * t,
-          a.y + (b.y - a.y) * t,
-          a.z + (b.z - a.z) * t,
-        ),
+      final seen = projector.put(
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t,
+        a.z + (b.z - a.z) * t,
+        at,
+        2,
       );
-      if (p != null && last != null) {
-        into.addAll([last.dx, last.dy, p.dx, p.dy]);
+      if (seen && hasLast) into.addAll([at[0], at[1], at[2], at[3]]);
+      if (seen) {
+        at[0] = at[2];
+        at[1] = at[3];
       }
-      last = p;
+      hasLast = seen;
     }
   }
 

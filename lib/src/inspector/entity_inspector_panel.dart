@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:just_game_engine/just_game_engine.dart';
 import 'package:just_signals/just_signals.dart';
 
@@ -327,74 +328,70 @@ class _EntityInspector extends StatelessWidget {
     // explains itself.
     final off = !entity.isActive;
 
-    return SingleChildScrollView(
+    // A list, not a column: only the cards in view (and a little either
+    // side) are built. A card is a few hundred widgets, text fields above
+    // all, and a selection builds the inspector afresh — every card of a
+    // character took a quarter of a second in a debug build. A field being
+    // typed in keeps its card while it is scrolled away.
+    return ListView(
       padding: const EdgeInsets.all(8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Outside the part a switched-off entity greys out: its tick is
-          // how it comes back on.
-          EntityHeader(
-            key: ValueKey(entity.id),
-            entity: entity,
-            scope: scope,
-            sceneState: sceneState,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(400),
+      children: [
+        // Outside the part a switched-off entity greys out: its tick is
+        // how it comes back on.
+        EntityHeader(
+          key: ValueKey(entity.id),
+          entity: entity,
+          scope: scope,
+          sceneState: sceneState,
+        ),
+        const SizedBox(height: 6),
+        // Why the panel is behaving oddly, said in the panel itself:
+        // showing something other than the selection, refusing edits,
+        // or sitting over an entity the viewport will not give up.
+        if (off) ...[
+          _Notice(
+            icon: Icons.do_not_disturb_on_outlined,
+            tint: EditorTheme.warning,
+            message:
+                'Switched off in the game. Turn it on with its tick '
+                'above to edit it.',
           ),
           const SizedBox(height: 6),
-          // Why the panel is behaving oddly, said in the panel itself:
-          // showing something other than the selection, refusing edits,
-          // or sitting over an entity the viewport will not give up.
-          if (off) ...[
-            _Notice(
-              icon: Icons.do_not_disturb_on_outlined,
-              tint: EditorTheme.warning,
-              message:
-                  'Switched off in the game. Turn it on with its tick '
-                  'above to edit it.',
-            ),
-            const SizedBox(height: 6),
-          ],
-          if (scope.view.isPinned(entity.id)) ...[
-            _Notice(
-              icon: Icons.push_pin_outlined,
-              tint: EditorTheme.primaryBright,
-              message:
-                  'Pinned to ${entity.name ?? 'this entity'}. The inspector '
-                  'stays here while you select other things.',
-              actionLabel: 'Unpin',
-              onAction: scope.view.unpin,
-            ),
-            const SizedBox(height: 6),
-          ],
-          if (scope.view.isLocked(entity.id)) ...[
-            _Notice(
-              icon: Icons.back_hand_outlined,
-              tint: EditorTheme.textMuted,
-              message:
-                  'Locked against picking: it cannot be grabbed in the '
-                  'viewport. Its fields still work.',
-              actionLabel: 'Unlock',
-              onAction: () => scope.view.toggleLocked(entity.id),
-            ),
-            const SizedBox(height: 6),
-          ],
-          IgnorePointer(
-            ignoring: off,
-            child: Opacity(
-              opacity: off ? 0.45 : 1,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (int i = 0; i < sections.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 6),
-                    sections[i],
-                  ],
-                ],
-              ),
+        ],
+        if (scope.view.isPinned(entity.id)) ...[
+          _Notice(
+            icon: Icons.push_pin_outlined,
+            tint: EditorTheme.primaryBright,
+            message:
+                'Pinned to ${entity.name ?? 'this entity'}. The inspector '
+                'stays here while you select other things.',
+            actionLabel: 'Unpin',
+            onAction: scope.view.unpin,
+          ),
+          const SizedBox(height: 6),
+        ],
+        if (scope.view.isLocked(entity.id)) ...[
+          _Notice(
+            icon: Icons.back_hand_outlined,
+            tint: EditorTheme.textMuted,
+            message:
+                'Locked against picking: it cannot be grabbed in the '
+                'viewport. Its fields still work.',
+            actionLabel: 'Unlock',
+            onAction: () => scope.view.toggleLocked(entity.id),
+          ),
+          const SizedBox(height: 6),
+        ],
+        for (int i = 0; i < sections.length; i++)
+          Padding(
+            padding: EdgeInsets.only(top: i > 0 ? 6 : 0),
+            child: IgnorePointer(
+              ignoring: off,
+              child: Opacity(opacity: off ? 0.45 : 1, child: sections[i]),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

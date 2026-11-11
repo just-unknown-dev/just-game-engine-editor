@@ -92,7 +92,7 @@ abstract final class ModelExpansion {
         final transform = TransformComponent(position: position)
           ..setRotation(rotation);
         parts.add(
-          ModelPart(unique(name), [transform, SocketComponent(node: name)]),
+          ModelPart(unique(name), [transform, Socket3DComponent(node: name)]),
         );
       }
     });

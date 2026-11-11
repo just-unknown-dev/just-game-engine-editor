@@ -24,6 +24,9 @@ For the Animator (`just_animator_editor`) and just_game_engine 2.1's animator: o
 ### Changed
 
 - Needs just_game_engine ^2.1.0, just_game_engine_formats ^0.4.0, just_editor_core ^0.2.0 and just_asset_store ^0.4.0.
+- **Faster in a level of some size** (measured in a debug build, as the editor always runs, on the third-person template's level_01):
+  - **A selection builds less.** The scene tree builds only the rows a selection changes (two rows, not every row in view), and brings the selected row into view without rebuilding the list. The inspector is a list that builds only the cards in view and a little either side, not every card of the entity. A click on a character in level_01 went from about 210 ms of work to about 60 ms with the inspector pinned, and the inspector from up to 4,400 widgets to about 1,600.
+  - **An idle frame does less.** The 3-D collider outlines are drawn a batch a call, with the camera read once a frame, not a call a line with the camera looked up for each end: they were a quarter of an idle frame and are under a tenth. The grid reads the camera once too. The game camera's preview renders the level again at most 20 times a second, showing its last image in between, rather than every frame.
 
 ## 0.1.0
 

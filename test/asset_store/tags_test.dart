@@ -172,6 +172,7 @@ void main() {
       'just_animator_editor': ItemStage.beta,
       'just_input_editor': ItemStage.beta,
       'just_platformer_kit': ItemStage.beta,
+      'just_rig_editor': ItemStage.beta,
       'just_sprite_editor': ItemStage.beta,
       'just_third_person_kit': ItemStage.beta,
       'just_ui_editor': ItemStage.experimental,
@@ -207,6 +208,6 @@ void main() {
       );
       checked.add(m.id);
     }
-    expect(checked, hasLength(7));
+    expect(checked, hasLength(8));
   });
 }

@@ -214,7 +214,7 @@ void main() {
       expect(f.y, closeTo(1, 1e-6));
 
       expect(
-        parts[3].components.whereType<SocketComponent>().single.node,
+        parts[3].components.whereType<Socket3DComponent>().single.node,
         'socket_top',
       );
     });

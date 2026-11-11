@@ -36,38 +36,60 @@ final class Collider3DOverlay extends ViewportOverlay {
   @override
   Dimensions get dimensions => Dimensions.threeD;
 
+  // The frame's lines, by how they are drawn ([_paints]): gathered here
+  // and drawn a batch a call. Thousands of them in a level with terrain
+  // and meshes; a call a line, each point put on the screen through the
+  // view on its own, cost more than the rest of the frame.
+  final List<_Lines> _batches = [for (var i = 0; i < 6; i++) _Lines()];
+  final Vector3 _a = Vector3.zero(), _b = Vector3.zero();
+  final Matrix4 _matrix = Matrix4.identity();
+
+  /// How each batch is drawn: colliders, sensors and characters, each
+  /// faint and then selected — drawn in that order, so a selection's
+  /// lines lie over the rest.
+  static final List<Paint> _paints = [
+    _paint(const Color(0xFF7CFC9A), false),
+    _paint(const Color(0xFFFFD54F), false),
+    _paint(const Color(0xFF64B5F6), false),
+    _paint(const Color(0xFF7CFC9A), true),
+    _paint(const Color(0xFFFFD54F), true),
+    _paint(const Color(0xFF64B5F6), true),
+  ];
+
   @override
   void paint(ViewportOverlayContext context) {
     final world = context.world;
-    final matrix = Matrix4.identity();
+    for (final batch in _batches) {
+      batch.count = 0;
+    }
+    final matrix = _matrix;
+    final a = _a, b = _b;
     for (final entity in world.query([
       TransformComponent,
       Collider3DComponent,
     ])) {
       if (!context.isShown(entity)) continue;
       final c = entity.getComponent<Collider3DComponent>()!;
-      final selected = context.isSelected(entity);
       final sensor =
           entity.getComponent<RigidBody3DComponent>()?.isSensor ?? false;
-      final paint = _paint(
-        sensor ? const Color(0xFFFFD54F) : const Color(0xFF7CFC9A),
-        selected,
-      );
+      final batch =
+          _batches[(sensor ? 1 : 0) + (context.isSelected(entity) ? 3 : 0)];
       entity.getComponent<TransformComponent>()!.localToWorldInto(matrix);
       final rotation = Quaternion.euler(
         c.rotation.x,
         c.rotation.y,
         c.rotation.z,
       );
-      Vector3 place(Vector3 p) {
+      final sx = c.scale.x, sy = c.scale.y, sz = c.scale.z;
+      final offset = c.offset;
+      void place(Vector3 p) {
         p
-          ..x *= c.scale.x
-          ..y *= c.scale.y
-          ..z *= c.scale.z;
+          ..x *= sx
+          ..y *= sy
+          ..z *= sz;
         rotation.rotate(p);
-        p.add(c.offset);
+        p.add(offset);
         matrix.transformPointInto(p, p);
-        return p;
       }
 
       final lines = c.shape == Collider3DShape.matchShape
@@ -75,8 +97,10 @@ final class Collider3DOverlay extends ViewportOverlay {
               entity.components.whereType<SolidShapeSource>().firstOrNull,
             )
           : _plainLines(c);
-      for (final (a, b) in lines) {
-        _line(context, place(Vector3.copy(a)), place(Vector3.copy(b)), paint);
+      for (final (from, to) in lines) {
+        place(a..setFrom(from));
+        place(b..setFrom(to));
+        batch.add(a, b);
       }
     }
     for (final entity in world.query([
@@ -85,21 +109,28 @@ final class Collider3DOverlay extends ViewportOverlay {
     ])) {
       if (!context.isShown(entity)) continue;
       final ch = entity.getComponent<CharacterBody3DComponent>()!;
-      final paint = _paint(const Color(0xFF64B5F6), context.isSelected(entity));
+      final batch = _batches[2 + (context.isSelected(entity) ? 3 : 0)];
       // Its feet are its position; the capsule stands up from them (-Y).
       final feet = entity.getComponent<TransformComponent>()!.position;
-      for (final (a, b) in capsuleLines(ch.radius, ch.height)) {
-        _line(
-          context,
-          a
-            ..add(feet)
-            ..y -= ch.height / 2,
-          b
-            ..add(feet)
-            ..y -= ch.height / 2,
-          paint,
-        );
+      final lines = _cached(_plain, (
+        'character',
+        ch.radius,
+        ch.height,
+      ), () => capsuleLines(ch.radius, ch.height));
+      for (final (from, to) in lines) {
+        a
+          ..setFrom(from)
+          ..add(feet)
+          ..y -= ch.height / 2;
+        b
+          ..setFrom(to)
+          ..add(feet)
+          ..y -= ch.height / 2;
+        batch.add(a, b);
       }
+    }
+    for (var i = 0; i < _batches.length; i++) {
+      context.drawLines(_batches[i].points, _batches[i].count, _paints[i]);
     }
   }
 
@@ -280,16 +311,6 @@ final class Collider3DOverlay extends ViewportOverlay {
     ..strokeWidth = selected ? 1.5 : 1
     ..style = PaintingStyle.stroke;
 
-  static void _line(
-    ViewportOverlayContext context,
-    Vector3 a,
-    Vector3 b,
-    Paint paint,
-  ) {
-    final p = context.project(a), q = context.project(b);
-    if (p != null && q != null) context.canvas.drawLine(p, q, paint);
-  }
-
   /// [c]'s outline as line segments in its own space (before its offset,
   /// rotation and scale). A mesh, hull or height field shows the box its
   /// model or heights fill — here a metre cube, until the shape is built.
@@ -398,5 +419,27 @@ final class Collider3DOverlay extends ViewportOverlay {
     }
 
     return [for (var k = 0; k < steps; k++) (at(k), at(k + 1))];
+  }
+}
+
+/// Line segments in the world, six numbers each (x, y, z of one end, then
+/// of the other), in a buffer kept from frame to frame.
+final class _Lines {
+  Float32List points = Float32List(6 * 256);
+  int count = 0;
+
+  void add(Vector3 a, Vector3 b) {
+    if ((count + 1) * 6 > points.length) {
+      points = Float32List(points.length * 2)..setAll(0, points);
+    }
+    final o = count * 6;
+    points
+      ..[o] = a.x
+      ..[o + 1] = a.y
+      ..[o + 2] = a.z
+      ..[o + 3] = b.x
+      ..[o + 4] = b.y
+      ..[o + 5] = b.z;
+    count++;
   }
 }
