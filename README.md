@@ -474,7 +474,7 @@ assets/scenes/
 
 Play spawns at every spawn point through the spawners the game passes to `register(spawners: …)`, so the editor spawns exactly the player the shipped game does; a spawn point naming no spawner is a warning. While playing, the game's camera brain drives the view, map collision and timelines run, and entities the game makes are listed under a *Runtime* divider in the scene tree. **Stop** puts every authored entity back as it was, in place (selection and undo stay valid), removes what play made and remakes what play destroyed. The speed control runs the game at a quarter, half, normal or double speed.
 
-A game that looks with the mouse (`engine.input.lockPointerOnClick`, Windows) holds it on a click on the game while it plays, as it does outside the editor: the cursor hides and stays in the window. Escape lets go, and so do Pause and Stop, so the editor has the mouse back.
+A game that looks with the mouse (`engine.input.lockPointerOnClick`, Windows) has the mouse to itself while it plays, as it does outside the editor: a click on the game holds it, the cursor hides and stays in the window, and presses, movement and the wheel are the game's. They select nothing. Escape lets go, so the editor has the mouse back: clicks on the play view then select, and **Back to game** at the bottom of the view hands the mouse back to the game. Pause and Stop let go too, and after Play the next click is the game's again.
 
 While authoring, **F4** shows what the game camera frames as a picture in the viewport. The Play-testing settings can pause the game when an error is logged, and hide the editor while playing.
 

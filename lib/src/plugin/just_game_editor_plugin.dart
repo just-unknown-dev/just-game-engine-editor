@@ -319,6 +319,24 @@ class JustGameEditorPlugin implements EnginePlugin {
   @internal
   final Signal<bool> showGamePreview = Signal(true, debugLabel: 'gamePreview');
 
+  /// Whether a game that looks with the mouse let go of it mid-play
+  /// (Escape): presses on the play-test's view are the editor's again, and
+  /// select, until the view's "Back to game" ([giveMouseToGame]). Cleared
+  /// when play starts, pauses, resumes or stops — see [gameHasMouse].
+  @internal
+  final Signal<bool> mouseWithEditor = Signal(
+    false,
+    debugLabel: 'mouseWithEditor',
+  );
+
+  /// The game's pointer lock, followed while a play-test runs for
+  /// [mouseWithEditor].
+  PointerLock? _watchedLock;
+
+  /// The pointers whose press the game took: the rest of each press goes
+  /// to the game too, though Escape gives the mouse to the editor meanwhile.
+  final Set<int> _gamePointers = {};
+
   /// The authoring grid size, in world units.
   @internal
   final Signal<double> gridSize = Signal(32.0, debugLabel: 'gridSize');
@@ -660,7 +678,7 @@ class JustGameEditorPlugin implements EnginePlugin {
     _syncLevelMapFocus();
     playController.state.addListener(_focusGameOnPlay);
     playController.state.addListener(_tellModulesPlayState);
-    playController.state.addListener(_releasePointerUnlessPlaying);
+    playController.state.addListener(_syncMouseWithPlay);
     _attachDebuggerIfReady();
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     // Register game custom components.
@@ -732,7 +750,8 @@ class JustGameEditorPlugin implements EnginePlugin {
     playController.state
       ..removeListener(_focusGameOnPlay)
       ..removeListener(_tellModulesPlayState)
-      ..removeListener(_releasePointerUnlessPlaying);
+      ..removeListener(_syncMouseWithPlay);
+    _unwatchPointerLock();
   }
 
   /// Asks the engine's app-exit question for the editor: closing the window
@@ -1193,9 +1212,15 @@ class JustGameEditorPlugin implements EnginePlugin {
     if (playController.state.value == EditorPlayState.playing) focusGame();
   }
 
-  /// Paused or stopped, the editor needs the mouse back.
-  void _releasePointerUnlessPlaying() {
-    if (playController.state.value == EditorPlayState.playing) return;
+  /// Paused or stopped, the editor needs the mouse back. Playing, from the
+  /// start or resumed, a game that looks with the mouse takes it again with
+  /// the next press on its view, whatever Escape did before.
+  void _syncMouseWithPlay() {
+    mouseWithEditor.value = false;
+    if (playController.state.value == EditorPlayState.playing) {
+      _watchPointerLock();
+      return;
+    }
     if (engine.isInitialized) unawaited(engine.input.releasePointer());
   }
 
@@ -1719,6 +1744,7 @@ class JustGameEditorPlugin implements EnginePlugin {
       isStatusPanelVisible,
       showGrid,
       showGamePreview,
+      mouseWithEditor,
       gridSize,
     ]) {
       signal.dispose();

@@ -22,53 +22,70 @@ extension PluginPanes on JustGameEditorPlugin {
     return _inPane(pane, event, handle);
   }
 
-  /// A press on the canvas, sent on to the viewport through its pane.
+  /// A press on the canvas, sent on to the viewport through its pane —
+  /// unless a play-test that has the mouse takes it ([pressedPlayingGame]).
+  /// Returns whether something took it.
   @internal
-  bool pointerDown(PointerDownEvent event) => _routed(
-    event,
-    (e) => viewport.onPointerDown(e as PointerDownEvent),
-    false,
-    begins: true,
-  );
+  bool pointerDown(PointerDownEvent event) =>
+      pressedPlayingGame(event) ||
+      _routed(
+        event,
+        (e) => viewport.onPointerDown(e as PointerDownEvent),
+        false,
+        begins: true,
+      );
+
+  // The events below go to a play-test that has the mouse ([pointerToGame])
+  // rather than the viewport.
 
   /// The pointer moving with no button down.
   @internal
-  void pointerHover(PointerHoverEvent event) => _routed(
-    event,
-    (e) => viewport.onPointerHover(e as PointerHoverEvent),
-    null,
-    begins: true,
-  );
+  void pointerHover(PointerHoverEvent event) {
+    if (pointerToGame(event)) return;
+    _routed(
+      event,
+      (e) => viewport.onPointerHover(e as PointerHoverEvent),
+      null,
+      begins: true,
+    );
+  }
 
   /// The pointer moving with a button down.
   @internal
-  void pointerMove(PointerMoveEvent event) => _routed(
-    event,
-    (e) => viewport.onPointerMove(e as PointerMoveEvent),
-    null,
-  );
+  void pointerMove(PointerMoveEvent event) {
+    if (pointerToGame(event)) return;
+    _routed(event, (e) => viewport.onPointerMove(e as PointerMoveEvent), null);
+  }
 
   /// A press let go.
   @internal
-  void pointerUp(PointerUpEvent event) =>
-      _routed(event, (e) => viewport.onPointerUp(e as PointerUpEvent), null);
+  void pointerUp(PointerUpEvent event) {
+    if (pointerToGame(event)) return;
+    _routed(event, (e) => viewport.onPointerUp(e as PointerUpEvent), null);
+  }
 
   /// A gesture cut short.
   @internal
-  void pointerCancel(PointerCancelEvent event) => _routed(
-    event,
-    (e) => viewport.onPointerCancel(e as PointerCancelEvent),
-    null,
-  );
+  void pointerCancel(PointerCancelEvent event) {
+    if (pointerToGame(event)) return;
+    _routed(
+      event,
+      (e) => viewport.onPointerCancel(e as PointerCancelEvent),
+      null,
+    );
+  }
 
   /// The wheel.
   @internal
-  void pointerScroll(PointerSignalEvent event) => _routed(
-    event,
-    (e) => viewport.onPointerScroll(e as PointerSignalEvent),
-    null,
-    begins: true,
-  );
+  void pointerScroll(PointerSignalEvent event) {
+    if (pointerToGame(event)) return;
+    _routed(
+      event,
+      (e) => viewport.onPointerScroll(e as PointerSignalEvent),
+      null,
+      begins: true,
+    );
+  }
 
   /// Runs [body] with [local] (canvas pixels) as the pane under it sees
   /// it, that pane's view the editor's: what the right-click menu asks.

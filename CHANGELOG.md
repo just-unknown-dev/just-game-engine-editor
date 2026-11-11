@@ -20,6 +20,7 @@ For the Animator (`just_animator_editor`) and just_game_engine 2.1's animator: o
 - The scene check of an animator's clips reads every layer and sub-machine, follows an override set to its graph and clips, and says so when an animator has nothing to drive, rather than warning about clips a 3-D model has.
 - The game preview showed a camera following the player where the camera entity stood, not where play opens: the player is made only at Play. While authoring, the spawn point the player will be made at stands in for it (`CameraTargetResolver.standIns`, from the spawners' `Spawner.tags`), so the preview, and the camera gizmos, frame the first shot of play.
 - The game preview is cleared with the game's background colour, not a fixed dark one, and draws the game's screen-space backgrounds (`ParallaxComponent` images, through `RenderingEngine.backgroundHooks`), scrolled for its shot, as the game does.
+- **In a play-test, a game that looks with the mouse (`input.lockPointerOnClick`) has the mouse to itself.** A click on the play view used to select whatever was under it even while the pointer was locked, at the window's centre for a pinned cursor. Now presses, movement and the wheel go to the game's input, as they would outside the editor, and select nothing. Escape lets the mouse go: clicks on the view then select, and a "Back to game" chip at the bottom of the view hands the mouse back. Pause, Play and Stop start over: the next click is the game's.
 
 ### Changed
 

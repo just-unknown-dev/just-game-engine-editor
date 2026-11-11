@@ -591,8 +591,8 @@ class _GameCanvasAreaState extends State<GameCanvasArea> {
               // A press on the game view mid-play means "back to the game".
               if (widget.plugin.playController.isRunning) {
                 widget.plugin.focusGame();
-                widget.plugin.pressedPlayingGame(event);
               }
+              // A game that looks with the mouse takes the press whole.
               final claimed = widget.plugin.pointerDown(event);
               // A right-press is the context menu's unless a tool took it —
               // a tile brush picking tiles up.
@@ -665,11 +665,20 @@ class _GameCanvasAreaState extends State<GameCanvasArea> {
         // opens, the backdrop covers the level being built.
         final plugin = widget.plugin;
         return SignalConsumer(
-          signals: [plugin.sceneState.activeScene],
+          signals: [plugin.sceneState.activeScene, plugin.mouseWithEditor],
           builder: (context, _) => Stack(
             fit: StackFit.expand,
             children: [
               canvas,
+              // Escape gave the editor the mouse mid-play: presses select,
+              // and this gives it back.
+              if (plugin.mouseWithEditor.value)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 16,
+                  child: Center(child: BackToGameChip(plugin: plugin)),
+                ),
               if (!plugin.sceneState.hasScene) EditorStartCover(plugin: plugin),
               // Keyed: the start card goes from under it as the scene
               // opens, and its fade must carry on.
@@ -683,4 +692,43 @@ class _GameCanvasAreaState extends State<GameCanvasArea> {
       },
     );
   }
+}
+
+/// Over a play-test whose game let go of the mouse with Escape: presses on
+/// the view select, and "Back to game" hands the mouse back.
+class BackToGameChip extends StatelessWidget {
+  const BackToGameChip({super.key, required this.plugin});
+
+  final JustGameEditorPlugin plugin;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: EditorTheme.panelBg,
+    elevation: 4,
+    borderRadius: BorderRadius.circular(8),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.mouse_outlined,
+            size: 15,
+            color: EditorTheme.primaryBright,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'The editor has the mouse: clicks select',
+            style: TextStyle(color: EditorTheme.textPrimary, fontSize: 12),
+          ),
+          const SizedBox(width: 12),
+          EditorButton(
+            label: 'Back to game',
+            kind: EditorButtonKind.primary,
+            onPressed: plugin.giveMouseToGame,
+          ),
+        ],
+      ),
+    ),
+  );
 }

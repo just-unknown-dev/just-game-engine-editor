@@ -49,18 +49,97 @@ extension PluginAuthoring on JustGameEditorPlugin {
     );
   }
 
-  /// A press on the play-test's view, which takes the game's presses while
-  /// it plays: a game that looks with the mouse
-  /// (`input.lockPointerOnClick`) holds it, as it would outside the editor.
-  /// Escape, Pause and Stop let go.
+  /// Whether presses on the play-test's view are the game's: it plays, it
+  /// looks with the mouse (`input.lockPointerOnClick`, where the pointer
+  /// can be locked), and Escape has not given the mouse to the editor
+  /// ([mouseWithEditor]). Then the mouse is the game's controller, as it
+  /// would be outside the editor: a press holds it, and selects nothing.
   @internal
-  void pressedPlayingGame(PointerDownEvent event) {
-    if (playController.state.value != EditorPlayState.playing) return;
-    if (event.kind != PointerDeviceKind.mouse ||
-        (event.buttons & kPrimaryMouseButton) == 0) {
-      return;
+  bool get gameHasMouse {
+    if (playController.state.value != EditorPlayState.playing ||
+        mouseWithEditor.value ||
+        !engine.isInitialized) {
+      return false;
     }
+    final input = engine.input;
+    // A game that never asks for the lock is not made to start one.
+    return input.lockPointerOnClick && input.pointerLock.isSupported;
+  }
+
+  /// A press on the play-test's view: the game's while it has the mouse
+  /// ([gameHasMouse]), which a primary press holds. Escape gives the mouse
+  /// to the editor until [giveMouseToGame]; Pause and Stop let go. Returns
+  /// whether the game took the press — then the editor does nothing with
+  /// it.
+  @internal
+  bool pressedPlayingGame(PointerDownEvent event) {
+    if (!gameHasMouse) return false;
+    _watchPointerLock();
+    if (event.kind == PointerDeviceKind.mouse &&
+        (event.buttons & kPrimaryMouseButton) != 0) {
+      engine.input.lockPointerForClick();
+    }
+    _gamePointers.add(event.pointer);
+    engine.input.handlePointerEvent(event);
+    return true;
+  }
+
+  /// The pointer's other events on the play-test's view: the game's while
+  /// it has the mouse, and for the rest of a press it took, though Escape
+  /// let go meanwhile. Returns whether the game took [event].
+  @internal
+  bool pointerToGame(PointerEvent event) {
+    final bool game;
+    if (event is PointerHoverEvent || event is PointerSignalEvent) {
+      game = gameHasMouse;
+    } else {
+      game = _gamePointers.contains(event.pointer);
+      if (event is PointerUpEvent || event is PointerCancelEvent) {
+        _gamePointers.remove(event.pointer);
+      }
+    }
+    if (game && engine.isInitialized) engine.input.handlePointerEvent(event);
+    return game;
+  }
+
+  /// Hands the mouse back to a game that let go of it with Escape: the lock
+  /// holds again, and presses on the view are the game's.
+  @internal
+  void giveMouseToGame() {
+    mouseWithEditor.value = false;
+    if (playController.state.value != EditorPlayState.playing) return;
+    focusGame();
     if (engine.isInitialized) engine.input.lockPointerForClick();
+  }
+
+  /// Follows the pointer lock of a game that looks with the mouse, for
+  /// [mouseWithEditor].
+  void _watchPointerLock() {
+    if (_watchedLock != null || !engine.isInitialized) return;
+    final input = engine.input;
+    if (!input.lockPointerOnClick) return;
+    final lock = input.pointerLock;
+    if (!lock.isSupported) return;
+    _watchedLock = lock..locked.addListener(_onPointerLockChanged);
+  }
+
+  void _unwatchPointerLock() {
+    _watchedLock?.locked.removeListener(_onPointerLockChanged);
+    _watchedLock = null;
+    _gamePointers.clear();
+  }
+
+  void _onPointerLockChanged() {
+    final lock = _watchedLock;
+    if (lock == null) return;
+    if (lock.isLocked) {
+      mouseWithEditor.value = false;
+    } else if (!lock.isRequested &&
+        playController.state.value == EditorPlayState.playing) {
+      // Let go and no longer asked for — Escape, or the game's own unlock;
+      // not a window in front, after which it holds again by itself.
+      mouseWithEditor.value = true;
+    }
   }
 
   /// Gives the keyboard to the game.

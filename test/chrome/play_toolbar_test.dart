@@ -92,6 +92,86 @@ void main() {
       expect(calls.last, 'unlock', reason: 'stopped');
     });
 
+    test('while the game has the mouse a press is its controller’s and '
+        'selects nothing; Escape gives the mouse to the editor, and Back to '
+        'game gives it back', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      const channel = MethodChannel('just_inputs/pointer_lock');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return call.method == 'lock' ? true : null;
+      });
+      addTearDown(() async {
+        messenger.setMockMethodCallHandler(channel, null);
+        await PointerLock.instance.dispose();
+        debugDefaultTargetPlatformOverride = null;
+      });
+      engine.input.lockPointerOnClick = true;
+      plugin.sceneState.openScene(EditorScene(name: 'level'));
+      // Far from the press: a press the editor took, on bare level, would
+      // clear the selection.
+      final far = engine.world.createEntityWithComponents([
+        TransformComponent(position: Vector3(5000, 5000, 0)),
+      ], name: 'Far');
+      plugin.sceneState.registerEntity(far);
+      plugin.viewport.updateCanvasSize(const Size(800, 600));
+      const press = PointerDownEvent(
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryMouseButton,
+        position: Offset(400, 300),
+      );
+      const letGo = PointerUpEvent(
+        kind: PointerDeviceKind.mouse,
+        position: Offset(400, 300),
+      );
+
+      play().play();
+      plugin.sceneState.selectEntity(far);
+      expect(plugin.pointerDown(press), isTrue, reason: 'the game took it');
+      await pumpEventQueue();
+      expect(calls, ['lock']);
+      expect(plugin.sceneState.selectedEntity.value?.id, far.id);
+
+      // Escape lets go; the rest of the press is still the game's.
+      await simulateKeyDownEvent(LogicalKeyboardKey.escape);
+      await simulateKeyUpEvent(LogicalKeyboardKey.escape);
+      await pumpEventQueue();
+      expect(calls.last, 'unlock');
+      expect(plugin.mouseWithEditor.value, isTrue);
+      expect(plugin.pointerToGame(letGo), isTrue);
+
+      // Now a press is the editor's: it selects, and holds nothing.
+      expect(plugin.pointerDown(press), isFalse);
+      await pumpEventQueue();
+      expect(plugin.sceneState.selectedEntity.value, isNull);
+      expect(calls.last, 'unlock', reason: 'not locked again');
+      expect(plugin.pointerToGame(letGo), isFalse);
+
+      plugin.giveMouseToGame();
+      await pumpEventQueue();
+      expect(calls.last, 'lock');
+      expect(plugin.mouseWithEditor.value, isFalse);
+      plugin.sceneState.selectEntity(far);
+      expect(plugin.pointerDown(press), isTrue);
+      expect(plugin.sceneState.selectedEntity.value?.id, far.id);
+
+      // Paused and resumed, the game takes the next press again, whatever
+      // Escape did.
+      await simulateKeyDownEvent(LogicalKeyboardKey.escape);
+      await simulateKeyUpEvent(LogicalKeyboardKey.escape);
+      await pumpEventQueue();
+      expect(plugin.mouseWithEditor.value, isTrue);
+      play().pause();
+      expect(plugin.mouseWithEditor.value, isFalse);
+      play().togglePause();
+      expect(plugin.gameHasMouse, isTrue);
+      play().stop();
+      await pumpEventQueue();
+    });
+
     test('Step while playing freezes first; while stopped it does nothing', () {
       play().step();
       expect(play().state.value, EditorPlayState.stopped);
