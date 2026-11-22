@@ -1,7 +1,7 @@
 part of 'just_game_editor_plugin.dart';
 
 /// The settings the plugin follows: the overlay's, the designer's snap,
-/// pausing on an error, drawing under a workspace.
+/// pausing on an error, drawing under a workspace, a play-test's pacing.
 extension PluginSettings on JustGameEditorPlugin {
   /// Takes the grid, snapping and gizmo settings the overlay read from the
   /// preferences; a grid size of 0 or less is taken as 32.
@@ -26,6 +26,38 @@ extension PluginSettings on JustGameEditorPlugin {
   void _followSettings() {
     _syncBackdrop();
     _syncDesignerSnap();
+    _syncPlayPacing();
+  }
+
+  /// From Play to Stop the game is drawn evenly on every few refreshes, as
+  /// many as its frames need ([FramePacing.auto]), when the settings ask
+  /// (`OverlayUiSettings.evenFramePacing`): the editor's debug frames take
+  /// one refresh or two by turns, and turning the view judders. The game's
+  /// own pacing is put back after.
+  void _syncPlayPacing() {
+    if (!engine.isInitialized) return;
+    final pace =
+        scope.prefs.settings.value.evenFramePacing &&
+        playController.state.value != EditorPlayState.stopped;
+    if (!pace) return _releasePacing();
+    if (_gamePacing != null) return;
+    final pacing = engine.rendering.pacing;
+    _gamePacing = (vsyncs: pacing.vsyncs, auto: pacing.auto);
+    pacing
+      ..auto = true
+      ..reset();
+  }
+
+  /// The game's own pacing, put back after [_syncPlayPacing].
+  void _releasePacing() {
+    final game = _gamePacing;
+    if (game == null) return;
+    _gamePacing = null;
+    if (!engine.isInitialized) return;
+    engine.rendering.pacing
+      ..auto = game.auto
+      ..vsyncs = game.vsyncs
+      ..reset();
   }
 
   /// The designer's Snap and Smart are the settings': one switch, wherever

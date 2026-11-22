@@ -64,6 +64,7 @@ void main() {
     ),
     pauseOnError: true,
     hideChromeWhilePlaying: true,
+    evenFramePacing: false,
     undoLimit: 50,
     confirmDelete: true,
     closePrompt: ClosePrompt.always,
@@ -642,6 +643,44 @@ void main() {
       );
       await tester.pump();
       expect(plugin.playController.state.value, EditorPlayState.paused);
+      plugin.stop();
+      await tester.pump();
+      await stop(tester);
+    });
+
+    testWidgets('a play-test is paced evenly; Stop gives the game its own', (
+      tester,
+    ) async {
+      await start(tester);
+      final pacing = plugin.engine.rendering.pacing..vsyncs = 2;
+      expect(pacing.auto, isFalse);
+
+      plugin.play();
+      await tester.pump();
+      expect(pacing.auto, isTrue, reason: 'on by default');
+      plugin.pause();
+      await tester.pump();
+      expect(pacing.auto, isTrue, reason: 'still the play-test');
+      plugin.stop();
+      await tester.pump();
+      expect((pacing.auto, pacing.vsyncs), (false, 2), reason: "the game's");
+
+      // Turned off: the game's pacing, play-test or not; turned on in the
+      // middle of one, at once.
+      plugin.scope.prefs.settings.value = defaults.copyWith(
+        evenFramePacing: false,
+      );
+      plugin.play();
+      await tester.pump();
+      expect(pacing.auto, isFalse);
+      plugin.scope.prefs.settings.value = defaults;
+      await tester.pump();
+      expect(pacing.auto, isTrue);
+      plugin.scope.prefs.settings.value = defaults.copyWith(
+        evenFramePacing: false,
+      );
+      await tester.pump();
+      expect((pacing.auto, pacing.vsyncs), (false, 2));
       plugin.stop();
       await tester.pump();
       await stop(tester);

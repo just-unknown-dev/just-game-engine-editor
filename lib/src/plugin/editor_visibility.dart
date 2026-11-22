@@ -163,6 +163,7 @@ extension PluginVisibility on JustGameEditorPlugin {
       _gameDrawInterval = null;
       _drawingHeld = false;
     }
+    _releasePacing();
   }
 
   void _syncFocus() {

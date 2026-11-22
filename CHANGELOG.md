@@ -8,6 +8,7 @@ Requires just_storage ^2.0.0, as just_editor_core 0.2.0 and just_game_engine 2.1
 
 ### Added
 
+- **Play-tests are drawn with even frame pacing** (Settings → Play-testing → Even frame pacing, on by default): from Play to Stop the game runs and draws on every few refreshes of the display, evenly, as many as its frames need (just_game_engine's `RenderingEngine.pacing`, `FramePacing.auto`), and the game's own pacing is put back after. The editor's debug frames took one refresh or two by turns, so turning a 3-D camera juddered: on the third-person level at 180 Hz, 77% of frames came on the beat before and 93% after (99% with the editor hidden, F1). Needs just_game_engine 2.1.0 with `FramePacing`.
 - Override sets (`.animoverride.json`) and actions (`.animaction.json`) are read from the project's files while a scene is edited and played (`FileSpriteAssetLoader.loadOverrideSet`, `loadAction`), and read again when saved; neither is taken for a sprite atlas.
 - The Animator dock shows each upper layer's state, and a trail named by layer.
 - **The Asset Store offers only what fits the project's engine and editor** (just_asset_store 0.4.0: every plugin version names the `just_game_engine` and `just_game_engine_editor` ranges it works with):

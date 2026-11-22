@@ -679,6 +679,7 @@ class JustGameEditorPlugin implements EnginePlugin {
     playController.state.addListener(_focusGameOnPlay);
     playController.state.addListener(_tellModulesPlayState);
     playController.state.addListener(_syncMouseWithPlay);
+    playController.state.addListener(_syncPlayPacing);
     _attachDebuggerIfReady();
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     // Register game custom components.
@@ -750,7 +751,8 @@ class JustGameEditorPlugin implements EnginePlugin {
     playController.state
       ..removeListener(_focusGameOnPlay)
       ..removeListener(_tellModulesPlayState)
-      ..removeListener(_syncMouseWithPlay);
+      ..removeListener(_syncMouseWithPlay)
+      ..removeListener(_syncPlayPacing);
     _unwatchPointerLock();
   }
 
@@ -1551,6 +1553,9 @@ class JustGameEditorPlugin implements EnginePlugin {
   Duration? _gameDrawInterval;
   bool _drawingHeld = false;
 
+  // The game's own frame pacing, while a play-test paces it.
+  ({int vsyncs, bool auto})? _gamePacing;
+
   /// Saves the active scene. During a play-test the level is saved as it was
   /// authored, not as the simulation has left it.
   ///
@@ -1705,6 +1710,7 @@ class JustGameEditorPlugin implements EnginePlugin {
       engine.rendering.drawInterval = _gameDrawInterval;
       _drawingHeld = false;
     }
+    _releasePacing();
     closeLevelDesigner();
     _removeListeners();
     // Tear-offs of one method on one object are equal, not identical.

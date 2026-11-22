@@ -793,6 +793,20 @@ extension _SettingsCatalog on _EditorSettingsDialogState {
       value: s.hideChromeWhilePlaying,
       apply: (v) => s.copyWith(hideChromeWhilePlaying: v),
     ),
+    _toggleSetting(
+      s,
+      page: _playing,
+      label: 'Even frame pacing',
+      hint:
+          'Draw the game on every few refreshes of the display, evenly, as '
+          'many as its frames need, rather than on whichever one each frame '
+          'is ready for. A smooth view at a few frames a second fewer: off, '
+          "the editor's frames take one refresh or two by turns, and "
+          'turning the camera judders.',
+      keywords: 'play test frame pacing rate fps vsync smooth stutter judder',
+      value: s.evenFramePacing,
+      apply: (v) => s.copyWith(evenFramePacing: v),
+    ),
   ];
 
   // ── Console and messages ───────────────────────────────────────────────
