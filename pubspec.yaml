@@ -60,7 +60,7 @@ dependencies:
   # know the editor has the project open: one contract for both.
   just_game_engine_formats: ^0.4.0
   just_tiled: ^0.5.0
-  just_signals: ^1.0.2
+  just_signals: ^2.0.0
   just_debugger: ^0.1.0
   # The Asset Store's core: catalogs, downloads, checks and installs, the
   # same code `just store …` runs. The editor's store window drives it to
@@ -73,7 +73,7 @@ dependencies:
 
 dev_dependencies:
   just_colours: ^0.2.0
-  just_storage: ^1.2.1
+  just_storage: ^2.0.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

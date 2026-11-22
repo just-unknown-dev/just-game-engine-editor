@@ -4,6 +4,8 @@
 
 For the Animator (`just_animator_editor`) and just_game_engine 2.1's animator: override sets and actions are read from the project's files, and the checks and the Animator dock know layers. The Asset Store offers only plugin versions made for the project's engine and editor.
 
+Requires just_storage ^2.0.0, as just_editor_core 0.2.0 and just_game_engine 2.1.0 do.
+
 ### Added
 
 - Override sets (`.animoverride.json`) and actions (`.animaction.json`) are read from the project's files while a scene is edited and played (`FileSpriteAssetLoader.loadOverrideSet`, `loadAction`), and read again when saved; neither is taken for a sprite atlas.
