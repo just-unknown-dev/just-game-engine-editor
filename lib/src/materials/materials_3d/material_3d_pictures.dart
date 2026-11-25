@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:just_editor_core/io.dart';
 import 'package:just_editor_core/just_editor_core.dart'
-    show PackageAssetPaths, ProjectFiles;
+    show PackageAssetPaths, PreviewLook, ProjectFiles;
 import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_graphics_engine/just_graphics_engine.dart'
     show GpuSampler, GpuSurface;
@@ -343,10 +343,14 @@ final class Material3DPictures {
       from: scene,
     );
     if (background != null) {
-      stage.environment
+      final env = stage.environment;
+      env
         ..sky = false
         ..skybox = false
-        ..clearColor = LinearColor.of(ui.Color(background));
+        ..clearColor = PreviewLook.clearLinear(
+          ui.Color(background),
+          exposure: env.exposure,
+        );
     }
     final w = width ?? size, h = height ?? size;
     final view = framePreview(
@@ -471,10 +475,11 @@ final class Material3DPictures {
         return GpuEnvironmentMap.upload(gpu.device, data);
       }();
 
-  /// How pictures look: bumped when the shape, light or framing they are
-  /// drawn with changes, or how pictures kept on disk are named, so the
-  /// ones kept there are drawn again.
-  static const int look = 2;
+  /// How pictures look: bumped when the shape, light, backdrop or framing
+  /// they are drawn with changes, or how pictures kept on disk are named,
+  /// so the ones kept there are drawn again. 4: the preview backdrop
+  /// ([PreviewLook]), a light black.
+  static const int look = 4;
 
   // The picture of [path] kept on disk, drawn from [uses] as they are now;
   // null without a cache folder.

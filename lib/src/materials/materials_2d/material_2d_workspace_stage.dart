@@ -208,7 +208,7 @@ extension Material2DWorkspaceStage on Material2DWorkspaceState {
       s
         ..background = _lightBackground
             ? const Color(0xFFD9DDE3)
-            : const Color(0xFF2A2E35)
+            : PreviewLook.backdrop
         ..show(
           widget.path,
           kind: shown.kind,

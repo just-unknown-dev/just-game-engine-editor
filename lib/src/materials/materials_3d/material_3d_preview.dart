@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
+import 'package:just_editor_core/just_editor_core.dart' show PreviewLook;
 import 'package:just_game_engine/just_game_engine_3d.dart';
 
 /// What a material is shown on in a preview.
@@ -57,22 +58,23 @@ enum PreviewShape {
 
 /// What a preview is drawn in front of.
 enum PreviewBackdrop {
-  /// The light's own sky: a plain dark grey for the studio.
+  /// The backdrop every preview window has ([PreviewLook]), as the 2-D
+  /// material window's dark background: the default.
+  dark('Dark', PreviewLook.backdrop),
+
+  /// The light's own sky; the studio has none, and shows [dark].
   sky('Sky', null),
 
-  /// A plain dark grey, as the 2-D material window's dark background.
-  dark('Dark', 0xFF2A2E35),
-
   /// A plain light grey, as the 2-D material window's bright background.
-  bright('Bright', 0xFFD9DDE3);
+  bright('Bright', Color(0xFFD9DDE3));
 
   const PreviewBackdrop(this.label, this.color);
 
   /// Its name in the editor.
   final String label;
 
-  /// Its colour (sRGB); null for [sky].
-  final int? color;
+  /// The colour it shows as (sRGB); null for [sky].
+  final Color? color;
 }
 
 /// The light a preview is drawn in.
@@ -224,7 +226,7 @@ enum PreviewLighting {
       ..ambientGround = _linear(sky.ambientGround)
       ..exposure = sky.exposure
       ..sky = sky.drawn
-      ..clearColor = _linear(0xFF17191D)
+      ..clearColor = PreviewLook.sceneClearLinear(exposure: sky.exposure)
       ..fogDensity = 0
       ..map = map
       ..reflections = 1
@@ -250,7 +252,7 @@ final class _Sky {
   final int zenith, horizon, ground, ambientSky, ambientGround;
   final double exposure;
 
-  /// Whether the sky is drawn behind; otherwise a plain dark grey.
+  /// Whether the sky is drawn behind; otherwise the preview backdrop.
   final bool drawn;
 }
 

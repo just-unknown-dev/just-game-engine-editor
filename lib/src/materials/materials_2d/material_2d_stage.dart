@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:just_editor_core/io.dart';
-import 'package:just_editor_core/just_editor_core.dart' show PackageAssetPaths;
+import 'package:just_editor_core/just_editor_core.dart'
+    show PackageAssetPaths, PreviewGrid2D, PreviewLook;
 import 'package:just_game_engine/just_game_engine.dart';
 
 import 'material_2d_samples.dart';
@@ -128,7 +129,12 @@ final class Material2DStage {
   double time = 0;
 
   /// What the stage is cleared to.
-  Color background = const Color(0xFF2A2E35);
+  Color background = PreviewLook.backdrop;
+
+  /// The preview grid behind what is shown, as laid out: where a bright
+  /// line crosses (the subject's middle), its cell on screen, and the
+  /// ground line under the subject. None for the frame's little scene.
+  ({Offset origin, double cell, double ground})? _grid;
 
   String _path = '';
   Material2DKind _kind = Material2DKind.sprite;
@@ -434,6 +440,7 @@ final class Material2DStage {
       return true;
     });
     _laidOut = size;
+    _grid = null;
     _autoLaidOut = autoShows;
     if (_path.isEmpty || size.isEmpty) return;
     final w = size.width, h = size.height;
@@ -653,6 +660,17 @@ final class Material2DStage {
     );
     final scale = _scale = _zoom ?? fit;
     final centre = Offset(w / 2, h / 2) + _pan;
+    // A cell a power of two of the subject's pixels, at least 16 on
+    // screen; the ground line under the subject (all its copies, tiled).
+    var pixels = 1.0;
+    while (pixels * scale < 16) {
+      pixels *= 2;
+    }
+    _grid = (
+      origin: centre,
+      cell: pixels * scale,
+      ground: centre.dy + rows * unit.height * scale / 2,
+    );
     for (var j = 0; j < rows; j++) {
       for (var i = 0; i < columns; i++) {
         final at =
@@ -714,7 +732,7 @@ final class Material2DStage {
       if (screen.active) screen,
     ];
     if (passes.isEmpty) {
-      canvas.drawRect(Offset.zero & size, background);
+      _paintBackdrop(canvas, size, background);
       world.render(canvas, size);
       return;
     }
@@ -724,7 +742,7 @@ final class Material2DStage {
     final plan = ScreenPassPlan.of(passes, size, pixelRatio);
     plan.begin(canvas, size);
     if (!plan.needsImage) {
-      canvas.drawRect(Offset.zero & size, background);
+      _paintBackdrop(canvas, size, background);
       world.render(canvas, size);
       plan.end(canvas);
       return;
@@ -733,7 +751,7 @@ final class Material2DStage {
     final height = (size.height * pixelRatio).ceil().clamp(1, 8192);
     final recorder = ui.PictureRecorder();
     final first = Canvas(recorder)..scale(pixelRatio);
-    first.drawRect(Offset.zero & size, background);
+    _paintBackdrop(first, size, background);
     world.render(first, size);
     final picture = recorder.endRecording();
     final frame = picture.toImageSync(width, height);
@@ -741,6 +759,21 @@ final class Material2DStage {
     _frames.add(frame);
     plan.paintImages(canvas, frame, size, pixelRatio, keep: _frames.add);
     plan.end(canvas);
+  }
+
+  /// The backdrop, and over it the preview grid and the ground line.
+  void _paintBackdrop(Canvas canvas, Size size, Paint background) {
+    canvas.drawRect(Offset.zero & size, background);
+    final grid = _grid;
+    if (grid == null) return;
+    PreviewGrid2D.paint(
+      canvas,
+      Offset.zero & size,
+      origin: grid.origin,
+      cell: grid.cell,
+      groundY: grid.ground,
+      background: this.background,
+    );
   }
 
   /// A picture of the stage [width] by [height], once it is [ready] (or

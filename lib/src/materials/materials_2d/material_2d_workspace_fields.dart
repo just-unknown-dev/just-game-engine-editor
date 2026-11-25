@@ -561,7 +561,7 @@ extension Material2DWorkspaceFields on Material2DWorkspaceState {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: const Color(0xFF15181D),
+              color: PreviewLook.backdrop,
               borderRadius: BorderRadius.circular(3),
               border: Border.all(color: EditorTheme.border),
             ),

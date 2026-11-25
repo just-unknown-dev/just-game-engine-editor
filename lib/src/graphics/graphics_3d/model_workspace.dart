@@ -81,6 +81,11 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
   Renderer3D? _renderer;
   GpuSurface? _surface;
   ui.Image? _image;
+
+  /// The view [_image] was drawn through, and the ground under the model
+  /// in it: the grid drawn over the picture.
+  Render3DView? _imageView;
+  ({double ground, double step, double x, double z})? _imageGrid;
   Object? _error;
   String _status = '';
   bool _rendering = false, _again = false;
@@ -212,6 +217,12 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
             h = math.max(16, _size.height.round());
         final scene = Render3DScene()
           ..addModel(gpu.withMaterialValues(values), Matrix4.identity());
+        // Over the backdrop every preview window has, with no sky.
+        scene.environment
+          ..sky = false
+          ..clearColor = PreviewLook.sceneClearLinear(
+            exposure: scene.environment.exposure,
+          );
         final view = _view(data, w, h);
         final surface = _surface ??= renderer.device.createSurface(w, h);
         if (surface.width != w || surface.height != h) surface.resize(w, h);
@@ -224,12 +235,34 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
           setState(() {
             _image?.dispose();
             _image = image;
+            _imageView = view;
+            _imageGrid = _groundOf(data);
           });
         }
       } while (_again && mounted);
     } finally {
       _rendering = false;
     }
+  }
+
+  /// The ground [data] stands on (the engine's +Y is down: its box's
+  /// lowest point), the grid's spacing for its size, and its middle.
+  static ({double ground, double step, double x, double z}) _groundOf(
+    ModelData data,
+  ) {
+    final box = Aabb3();
+    data.bounds.transformInto(gltfToEngine, box);
+    if (box.isEmpty) box.setValues(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5);
+    final across = math.max(
+      box.max.y - box.min.y,
+      math.max(box.max.x - box.min.x, box.max.z - box.min.z),
+    );
+    return (
+      ground: box.max.y,
+      step: PreviewGrid3D.stepFor(across),
+      x: (box.min.x + box.max.x) / 2,
+      z: (box.min.z + box.max.z) / 2,
+    );
   }
 
   Render3DView _view(ModelData data, int w, int h) {
@@ -563,17 +596,8 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
                   _redraw();
                 },
                 child: ColoredBox(
-                  color: const Color(0xFF15181D),
-                  child: Center(
-                    child: _image == null
-                        ? Text(
-                            _renderer == null && _data != null
-                                ? 'No GPU for a preview.'
-                                : 'Loading…',
-                            style: _label,
-                          )
-                        : RawImage(image: _image, fit: BoxFit.contain),
-                  ),
+                  color: PreviewLook.backdrop,
+                  child: _pictureOrLoader(),
                 ),
               ),
             ),
@@ -589,6 +613,29 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
           ],
         );
       },
+    );
+  }
+
+  /// The model's picture with the ground's grid over it, as every 3-D
+  /// preview has; a loader until it is drawn.
+  Widget _pictureOrLoader() {
+    final image = _image;
+    if (image == null) {
+      return _renderer == null && _data != null
+          ? Center(child: Text('No GPU for a preview.', style: _label))
+          : const PreviewLoader(label: 'Loading the model…');
+    }
+    return Center(
+      child: FittedBox(
+        child: SizedBox(
+          width: image.width.toDouble(),
+          height: image.height.toDouble(),
+          child: CustomPaint(
+            foregroundPainter: _GroundPainter(_imageView, _imageGrid),
+            child: RawImage(image: image),
+          ),
+        ),
+      ),
     );
   }
 
@@ -649,3 +696,31 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
 }
 
 const Object _keep = Object();
+
+/// The ground's grid over a model's picture, through the view it was
+/// drawn with.
+final class _GroundPainter extends CustomPainter {
+  _GroundPainter(this.view, this.grid);
+
+  final Render3DView? view;
+  final ({double ground, double step, double x, double z})? grid;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = view, g = grid;
+    if (v == null || g == null) return;
+    PreviewGrid3D.paint(
+      canvas,
+      size,
+      v.projection.multiplied(v.view),
+      groundY: g.ground,
+      step: g.step,
+      centreX: g.x,
+      centreZ: g.z,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GroundPainter old) =>
+      !identical(old.view, view) || old.grid != grid;
+}

@@ -138,11 +138,31 @@ extension Material3DWorkspacePreview on Material3DWorkspaceState {
     ],
   );
 
-  Widget _picture(ui.Image? image) => Center(
-    child: image == null
-        ? Text(_noGpu ? 'No GPU for a preview.' : 'Loading…', style: _label)
-        : RawImage(image: image, fit: BoxFit.contain),
-  );
+  /// A picture of the shape with the ground's grid over it, as every 3-D
+  /// preview has; a loader until the first is drawn.
+  Widget _picture(ui.Image? image) {
+    if (image == null) {
+      return _noGpu
+          ? Center(child: Text('No GPU for a preview.', style: _label))
+          : const PreviewLoader(label: 'Drawing the preview…');
+    }
+    return Center(
+      child: FittedBox(
+        child: SizedBox(
+          width: image.width.toDouble(),
+          height: image.height.toDouble(),
+          child: CustomPaint(
+            foregroundPainter: _ShapeGroundPainter(
+              _imageView,
+              _imageGround,
+              _backdrop.color ?? PreviewLook.backdrop,
+            ),
+            child: RawImage(image: image),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _view() => LayoutBuilder(
     builder: (context, constraints) {
@@ -195,7 +215,7 @@ extension Material3DWorkspacePreview on Material3DWorkspaceState {
             builder: (context, _, _) {
               final plain = _plainImage;
               return ColoredBox(
-                color: const Color(0xFF15181D),
+                color: PreviewLook.backdrop,
                 child: split == null || plain == null
                     ? _picture(_image)
                     : Stack(
@@ -251,4 +271,35 @@ extension Material3DWorkspacePreview on Material3DWorkspaceState {
       ],
     );
   }
+}
+
+/// The ground's grid under a preview's shape, through the view its picture
+/// was drawn with: lines light over a dark backdrop, dark over a light.
+final class _ShapeGroundPainter extends CustomPainter {
+  _ShapeGroundPainter(this.view, this.ground, this.background);
+
+  final Render3DView? view;
+  final double ground;
+  final Color background;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = view;
+    if (v == null) return;
+    PreviewGrid3D.paint(
+      canvas,
+      size,
+      v.projection.multiplied(v.view),
+      groundY: ground,
+      // The shapes are about a metre across.
+      step: PreviewGrid3D.stepFor(1),
+      background: background,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ShapeGroundPainter old) =>
+      !identical(old.view, view) ||
+      old.ground != ground ||
+      old.background != background;
 }

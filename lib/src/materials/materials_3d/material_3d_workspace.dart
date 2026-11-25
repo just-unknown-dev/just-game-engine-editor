@@ -157,6 +157,18 @@ class Material3DWorkspaceState extends State<Material3DWorkspace> {
   PreviewLighting _lighting = _lastLighting;
 
   ui.Image? _image;
+
+  /// The view [_image] was drawn through, and the ground under its shape
+  /// (the engine's +Y is down: the shape's lowest point): the grid drawn
+  /// over the picture.
+  Render3DView? _imageView;
+  double _imageGround = 0;
+
+  /// Each shape's lowest point, found from its mesh once.
+  final Map<PreviewShape, double> _grounds = {};
+  double _groundOf(PreviewShape shape) =>
+      _grounds[shape] ??= shape.mesh(Shape3DUv.natural).bounds.max.y;
+
   // Bumped when a picture is drawn: what shows it listens.
   final ValueNotifier<int> _pictures = ValueNotifier(0);
   GpuSurface? _surface;
@@ -177,7 +189,7 @@ class Material3DWorkspaceState extends State<Material3DWorkspace> {
   );
 
   /// What the preview is drawn in front of, kept for the next material.
-  static PreviewBackdrop _lastBackdrop = PreviewBackdrop.sky;
+  static PreviewBackdrop _lastBackdrop = PreviewBackdrop.dark;
   PreviewBackdrop get backdrop => _backdrop;
   PreviewBackdrop _backdrop = _lastBackdrop;
 
@@ -541,11 +553,21 @@ class Material3DWorkspaceState extends State<Material3DWorkspace> {
               shape: _shape,
               lighting: _lighting,
               scene: sceneLighting,
-              background: _backdrop.color,
+              background: _backdrop.color?.toARGB32(),
               into: into,
             );
         ui.Image? image, plainImage;
         Object? problem;
+        // As the pictures frame it, for the grid over them.
+        final shownView = framePreview(
+          w,
+          h,
+          radius: _shape.radius,
+          yaw: _yaw,
+          pitch: _pitch,
+          zoom: _zoom,
+        );
+        final shownGround = _groundOf(_shape);
         try {
           image = await draw(drawn, surface);
           // Compare's other side: the same, in a plain grey.
@@ -568,6 +590,8 @@ class Material3DWorkspaceState extends State<Material3DWorkspace> {
         if (image != null) {
           _image?.dispose();
           _image = image;
+          _imageView = shownView;
+          _imageGround = shownGround;
         }
         if (plainImage != null) {
           _plainImage?.dispose();

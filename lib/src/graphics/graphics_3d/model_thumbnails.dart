@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:just_editor_core/io.dart';
-import 'package:just_editor_core/just_editor_core.dart' show PackageAssetPaths;
+import 'package:just_editor_core/just_editor_core.dart'
+    show PackageAssetPaths, PreviewLook;
 import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_graphics_engine/just_graphics_engine.dart'
     show Render3DView, gltfToEngine;
@@ -150,6 +151,12 @@ final class ModelThumbnails {
     );
     final model = await gpu.uploader.upload(data);
     final scene = Render3DScene()..addModel(model, Matrix4.identity());
+    // Over the backdrop every preview window has, with no sky.
+    scene.environment
+      ..sky = false
+      ..clearColor = PreviewLook.sceneClearLinear(
+        exposure: scene.environment.exposure,
+      );
     final view = frameModel(data, size);
     final surface = gpu.device.createSurface(size, size);
     if (!await gpu.render(scene, view, surface)) return null;
@@ -157,11 +164,15 @@ final class ModelThumbnails {
   }
 
   // The cached picture of [path] as of [modified], or null without a cache.
+  // Named by the backdrop too: pictures on another backdrop are not used.
   File? _cacheFile(String path, DateTime? modified) {
     final folder = cacheFolder;
     if (folder == null || modified == null) return null;
     final safe = path.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    return File('$folder/$safe@${modified.millisecondsSinceEpoch}-$size.png');
+    final backdrop = PreviewLook.backdrop.toARGB32().toRadixString(16);
+    return File(
+      '$folder/$safe@${modified.millisecondsSinceEpoch}-$size-$backdrop.png',
+    );
   }
 
   static Future<ui.Image?> _decode(Uint8List png) async {

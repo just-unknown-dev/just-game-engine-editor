@@ -184,7 +184,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
     expect(state.compareAt, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
-    expect(state.backdrop, PreviewBackdrop.sky, reason: 'round after Bright');
+    expect(state.backdrop, PreviewBackdrop.dark, reason: 'round after Bright');
     await tester.sendKeyEvent(LogicalKeyboardKey.equal);
     expect(state.atStart, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);

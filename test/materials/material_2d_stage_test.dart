@@ -56,8 +56,8 @@ void main() {
     expect(r, greaterThan(200), reason: 'flashed red');
     expect(g, lessThan(60));
     expect(b, lessThan(60));
-    // The corner is the background.
-    expect(at(d, 80, 2, 2), (0x2A, 0x2E, 0x35, 0xFF));
+    // The corner is the background: the preview backdrop (PreviewLook).
+    expect(at(d, 80, 2, 2), (0x1E, 0x1E, 0x1E, 0xFF));
   });
 
   test('an unsaved edit shown in place of the file', () async {

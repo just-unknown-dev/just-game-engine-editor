@@ -5,6 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_editor_core/just_editor_core.dart' show PreviewLook;
 import 'package:just_game_engine_editor/src/graphics/graphics.dart';
 import 'package:just_graphics_engine/testing.dart';
 
@@ -26,6 +27,16 @@ void main() {
     final centre = pixels.atFraction(0.5, 0.5);
     final corner = pixels.atFraction(0.02, 0.02);
     expect(centre, isNot(corner));
+    // The corner is the backdrop every preview window has, as Flutter
+    // paints it for the 2-D previews: no sky.
+    const backdrop = PreviewLook.backdrop;
+    for (final (i, want) in [
+      backdrop.r,
+      backdrop.g,
+      backdrop.b,
+    ].map((c) => (c * 255).round()).indexed) {
+      expect(corner[i], closeTo(want, 2), reason: 'channel $i of $corner');
+    }
     expect(thumbnails.peek('hero.glb'), same(image));
 
     // A file that is no model has no picture.
