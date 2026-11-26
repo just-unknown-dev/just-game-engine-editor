@@ -48,6 +48,7 @@ import '../graphics/graphics_2d/built_in_lighting_2d_contributions.dart';
 import '../asset_store/asset_store.dart';
 import '../graphics/graphics_3d/built_in_graphics_3d_module.dart';
 import '../materials/built_in_materials_module.dart';
+import '../particles/built_in_particles_module.dart';
 import '../camera/camera_rig_painter.dart';
 import '../scenes/recent_scenes.dart';
 import '../entities/scope_entities.dart';
@@ -210,14 +211,16 @@ class JustGameEditorPlugin implements EnginePlugin {
   /// The editor's own modules for [engine]'s game, as a scope takes them
   /// (`EditorScope(builtIns: …)`): the editor's tools, materials and the
   /// Asset Store ([BuiltInAssetStoreModule], for plugins, kits and assets)
-  /// always, and 3-D graphics — models, lights, the environment — for a
-  /// game that has them ([BuiltInGraphics3DModule.isFor]).
+  /// always, and 3-D graphics — models, lights, the environment — and 3-D
+  /// particle effects ([BuiltInParticlesModule]) for a game that has them
+  /// ([BuiltInGraphics3DModule.isFor]).
   static List<EditorModule Function(EditorScope scope)> builtInsFor(
     Engine engine,
   ) => [
     BuiltInEditorModule.make,
     BuiltInMaterialsModule.make,
     if (BuiltInGraphics3DModule.isFor(engine)) BuiltInGraphics3DModule.make,
+    if (BuiltInParticlesModule.isFor(engine)) BuiltInParticlesModule.make,
     BuiltInAssetStoreModule.make,
   ];
 

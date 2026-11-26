@@ -30,6 +30,7 @@ const _public = [
   'asset_store.dart',
   'graphics.dart',
   'materials.dart',
+  'particles.dart',
 ];
 
 /// The features — the top-level folders of lib/src — in layers, bottom to
@@ -51,8 +52,9 @@ const _layers = [
   ],
   // The scene's entities; what is wrong with it.
   ['entities', 'problems'],
-  // Graphics, the Level Map, prefabs: each edits entities.
-  ['graphics', 'level_map', 'prefabs'],
+  // Graphics, the Level Map, prefabs: each edits entities. Particles: their
+  // window is built from the material windows' kit.
+  ['graphics', 'level_map', 'particles', 'prefabs'],
   // Physics, tags, scenes on disk, the scene tree.
   ['physics', 'scene_tree', 'scenes', 'tags'],
   // The project's files; the Timeline.

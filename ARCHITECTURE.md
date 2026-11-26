@@ -43,6 +43,7 @@ just_game_engine_editor/lib/
 ├── asset_store.dart               ← BuiltInAssetStoreModule: the Asset Store
 ├── graphics.dart                  ← BuiltInGraphics3DModule, model cooking and model pictures
 ├── materials.dart                 ← BuiltInMaterialsModule and the normal map maker
+├── particles.dart                 ← BuiltInParticlesModule and its presets
 └── src/         ← one folder per feature, each with its barrel (<feature>/<feature>.dart);
     │              lowest layer first (see Module structure and the import graph)
     ├── asset_store/    ← BuiltInAssetStoreModule: the store window (ui/), its controller, settings
@@ -65,6 +66,8 @@ just_game_engine_editor/lib/
     ├── problems/       ← ProblemScan, SceneChecks (the scene-wide checks), the Problems dock
     ├── graphics/       ← graphics_2d/ (BuiltInLighting2DContributions, Light2DOverlay); graphics_3d/
     │                     (BuiltInGraphics3DModule: models, lights and the environment, for 3-D games)
+    ├── particles/      ← BuiltInParticlesModule (3-D games): the particle effect window, its preview
+    │                     (ParticlePreview), presets, fields and edits (see Particle effects)
     ├── level_map/      ← the Level Map (ScopeLevelMaps): documents, provision, tile edits and
     │                     selection, MapPlacement, TilesToEntity, LevelMapChecks, the tile
     │                     contributions; tiled/ (TiledImporter, TiledExporter)
@@ -109,7 +112,7 @@ plugin ───────────── JustGameEditorPlugin, BuiltInEdit
 inspector, level_designer
 assets, timeline
 physics, scene_tree, scenes, tags
-graphics, level_map, prefabs
+graphics, level_map, particles, prefabs
 entities, problems
 asset_store, audio, camera, docks, materials, play, project, tileset, viewport ── no editor imports
 ```
@@ -123,7 +126,7 @@ What keeps it so:
 
 Folder loops inside one feature are tolerated: `asset_store` with `asset_store/ui`, `level_designer` with its panels and its 2-D and 3-D kits, `materials` with `materials_2d` and `materials_3d`, `plugin` with `commands`.
 
-**The module features.** `materials/`, `asset_store/` and `graphics/graphics_3d/` are written as a module of another package would be: they import no other feature of the editor, and of just_editor_core only `just_editor_core.dart`, `io.dart` and `kit.dart`, never `host.dart`. Each built-in module is made the same way, `static EditorModule make(EditorScope scope)` (`JustGameEditorPlugin.builtInsFor` lists the four), and takes its project folder from the scope (`EditorScope.projectRoot`), never from the process's working folder.
+**The module features.** `materials/`, `asset_store/` and `graphics/graphics_3d/` are written as a module of another package would be: they import no other feature of the editor, and of just_editor_core only `just_editor_core.dart`, `io.dart` and `kit.dart`, never `host.dart`. Each built-in module is made the same way, `static EditorModule make(EditorScope scope)` (`JustGameEditorPlugin.builtInsFor` lists them, with `BuiltInParticlesModule`), and takes its project folder from the scope (`EditorScope.projectRoot`), never from the process's working folder.
 
 **The guard.** `test/library_layout_test.dart` checks all of this from the directives of every file: every file exported by its barrel or internal; public libraries exporting only barrels, each with `show`; barrels exporting only their own folder; no part-holding barrel; no file importing a barrel that leads back to it; every feature in one layer; no loop and no import upward; the module features' imports; and that only the native half of a conditional import imports `dart:io`. A new feature folder takes its place in its `_layers` list.
 
@@ -269,6 +272,14 @@ Materials are the editor's own module, `BuiltInMaterialsModule` (`lib/src/materi
 - **The windows.** `Material3DWorkspace` (3-D) and `Material2DWorkspace` (2-D) are workspaces opened for the material files, built from one kit (`material_window_kit.dart`: `MaterialCard`, `MaterialCardFolds`, `DockResizeHandle`, `PreviewChip`, `ZoomControls`, `ShortcutsHint`): the material's values in cards on the left, a preview under one toolbar, the same keys. The 2-D preview is drawn by the engine itself (`Material2DStage`). While a window is open the material is drawn live in the scene, and the level under the window is drawn four times a second (`JustGameEditorPlugin.drawIntervalUnderWorkspace`, through `RenderingEngine.drawInterval`) so the window keeps its frame rate.
 - **The rest of the module**: asset actions (New material, New 2D material, New screen material, New variant, materials from texture sets with `TextureSets`, a model's materials with `ModelMaterials`, normal maps with `NormalMaps`), drops of a material on what it draws (one undo step), the inspector's editors for an entity's own material values (`MaterialOverridesEditor`), and the checks (`MaterialChecks`).
 - **Adding to the windows.** Another module adds tools, sections and preview overlays through the workspace contributions (*Workspaces*), by `WorkspaceIds.material3D` and `WorkspaceIds.material2D`.
+
+## Particle effects
+
+3-D particle effects (`*.particles.json`, just_game_engine_formats' `ParticleEffectFile`) are the editor's own module, `BuiltInParticlesModule` (`lib/src/particles/`, exported by `lib/particles.dart`), for a game with 3-D graphics, as `BuiltInGraphics3DModule` is. It is not one of the module features: its window is built from the material windows' kit (`materials/material_window_kit.dart`), so it stands a layer above `materials`, with `graphics`.
+
+- **The window.** `ParticleEffectWorkspace` opens for the effect files: the effect's emitters on the left (added blank or from a preset's, taken away, duplicated, dragged into another order, switched off, renamed — `ParticleEffectEdits.rename` takes the sub-emitters that fired the old name along), the picked emitter's values in folding cards (emission, shape, start, forces, over life, collision, sub-emitters, render — quads or meshes — trail, quality; ranges in `ParticleRangeField`, curves in `ParticleCurveEditor`, gradients in `ParticleGradientEditor` with the editor's colour picker, the built-in sprites in `ParticleSpriteGrid`), and what `validate` and `ParticleEffectEdits.hints` find. Its edits have an undo of their own; Save writes the file whole, keeping keys an effect doesn't know, and `onAssetChanged` has the game read it again (`ParticleEffects3D.reload`). The timeline's `CurveView` is built round the Timeline's session (tracks, bezier handles, the ruler), so curves over a particle's life have an editor of their own.
+- **The preview.** `ParticlePreview` runs a real `Particles3D` on the file being edited, through `ParticleEffects3D.preview`, at the engine's fixed step: play, pause, a step on, restart, scrub, speed, loop and a quality. A seek, a quality or an edit makes a new simulation and runs it to where the preview was, so a time always shows the same particles (one seed). Playing allocates nothing a frame: the simulation steps in place and fills the scene's draws and lights. The window draws with a renderer of its own (`ParticlePreviewRenderer`, one per editor, made when the first window opens), only while it plays or something changed, and skips a frame while that renderer's GPU work is behind (`Renderer3D.isBusy`), so the game's view never waits on it; its ticker stops when there is nothing to draw, and with the window hidden. Over the picture, the ground's grid (`PreviewGrid3D`) and the picked emitter's shape (`ParticleShapeLines`); beside it, the live particle count, the simulation's milliseconds and the draw calls. The extras run as in a game: `ParticlePreview.write` fills the scene's trails and mesh particles too (`Particles3D.writeScene`); the grid is the ground and the world particles collide with (a ray onto its plane stands in for physics); mesh particles are made on the preview's own device (`ParticlePreviewRenderer.meshes`, a `ParticleMeshes3D` reading the project's models from their files); and soft particles fade at high quality, the preview renderer drawing the floor's depth for them.
+- **The rest of the module**: the asset kind (dropped on a 3-D scene as an entity with a `ParticleEffect3DComponent`) and New particle effect (`ParticlePreset.starter`, opened offering the presets: muzzle flash, tracer, sparks, debris, smoke, fire, explosion, dust).
 
 ## The Asset Store
 
