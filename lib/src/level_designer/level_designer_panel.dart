@@ -15,6 +15,9 @@ import 'level_designer_3d/panels/array_3d_panel.dart';
 import 'level_designer_3d/panels/groups_3d_panel.dart';
 import 'level_designer_3d/panels/materials_3d_panel.dart';
 import 'level_designer_3d/panels/view_3d_panel.dart';
+import '../decals/decal_fields.dart' show DecalFileCache;
+import '../decals/decal_stamp_tool.dart' show DecalStamp3DTool;
+import '../decals/decals_panel.dart';
 
 /// The Level Designer's panel: the designer in use, its sections — prefabs,
 /// layers, the tileset, whatever modules add — and the align bar for what is
@@ -129,6 +132,19 @@ class _DesignerSidePanel extends StatelessWidget {
           groups: const {ToolGroups.shapes},
           build: (_) =>
               Materials3DPanel(scope: session.scope, setTool: session.setTool),
+        ),
+      // The project's decals, to stamp with: with the shape tools, Stamp
+      // decal among them; for a game that lays decals.
+      if (!flat && DecalStamp3DTool.isFor(session.scope))
+        _SectionSpec(
+          id: 'decals3d',
+          title: 'DECALS',
+          groups: const {ToolGroups.shapes},
+          build: (_) => DecalsPanel(
+            scope: session.scope,
+            setTool: session.setTool,
+            files: DecalFileCache.of(session.scope),
+          ),
         ),
       // The groups, with their eyes and locks.
       if (!flat)

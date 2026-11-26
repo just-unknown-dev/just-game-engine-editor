@@ -28,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _public = [
   'just_game_engine_editor.dart',
   'asset_store.dart',
+  'decals.dart',
   'graphics.dart',
   'materials.dart',
   'particles.dart',
@@ -52,9 +53,9 @@ const _layers = [
   ],
   // The scene's entities; what is wrong with it.
   ['entities', 'problems'],
-  // Graphics, the Level Map, prefabs: each edits entities. Particles: their
-  // window is built from the material windows' kit.
-  ['graphics', 'level_map', 'particles', 'prefabs'],
+  // Graphics, the Level Map, prefabs: each edits entities. Particles and
+  // decals: their windows are built from the material windows' kit.
+  ['decals', 'graphics', 'level_map', 'particles', 'prefabs'],
   // Physics, tags, scenes on disk, the scene tree.
   ['physics', 'scene_tree', 'scenes', 'tags'],
   // The project's files; the Timeline.

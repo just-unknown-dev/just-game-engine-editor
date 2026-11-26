@@ -38,6 +38,7 @@ import '../entities/scope_entities.dart';
 import 'level_designer_3d/built_in_designer_3d_contributions.dart';
 import '../level_map/scope_level_maps.dart';
 import '../prefabs/prefab_placement.dart';
+import '../decals/decal_stamp_tool.dart';
 
 part 'level_designer_session_pointer.dart';
 part 'level_designer_session_chrome.dart';
@@ -299,6 +300,8 @@ class LevelDesignerSession implements DesignerSession {
       Select3DTool(),
       _place3D,
       MaterialPaint3DTool(scope: scope),
+      // Decals laid with a click, for a game that has them.
+      if (DecalStamp3DTool.isFor(scope)) DecalStamp3DTool(scope: scope),
       _measure3D,
     ]);
   }
