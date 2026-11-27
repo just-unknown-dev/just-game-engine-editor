@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A model's workspace has **Levels of detail**: a preset (off, character, prop) or levels of its own (how much each keeps, how far off the shape it may be, below what screen size it is drawn), a cull size, a size below which small parts are dropped, fade or pop; **Generate LODs** saves and cooks them with what a kit installed (`ModelLodBuilder.installed`: just_lod_kit's meshoptimizer), shows what each level made, and previews each level on the cooked model. Cooking and its staleness check use the installed builder.
+
 ## 0.2.0
 
 For the Animator (`just_animator_editor`) and just_game_engine 2.1's animator: override sets and actions are read from the project's files, and the checks and the Animator dock know layers. The Asset Store offers only plugin versions made for the project's engine and editor.

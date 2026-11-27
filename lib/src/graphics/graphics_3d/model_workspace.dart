@@ -8,9 +8,10 @@ import 'package:just_editor_core/io.dart';
 import 'package:just_editor_core/just_editor_core.dart';
 import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_graphics_engine/just_graphics_engine.dart'
-    show GpuSurface, Render3DView, gltfToEngine;
+    show CookedModel, GpuSurface, Render3DView, gltfToEngine;
 
 import 'model_cooking.dart';
+import 'model_lod_section.dart';
 import 'model_thumbnails.dart';
 
 /// A model's import settings and materials, with a live preview: the
@@ -78,6 +79,12 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
 
   ModelData? _data;
   GpuModel? _gpu;
+
+  // Its levels of detail as last cooked, the cooked model to preview them
+  // on, and the level the preview shows (0: the model as it is).
+  ModelLodInfo? _built;
+  GpuModel? _cookedGpu;
+  int _previewLevel = 0;
   Renderer3D? _renderer;
   GpuSurface? _surface;
   ui.Image? _image;
@@ -134,6 +141,7 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
       if (renderer == null || !mounted) return;
       _renderer = renderer;
       _gpu = await renderer.uploader.upload(data);
+      await _readCooked();
       _redraw();
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
@@ -175,6 +183,7 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
       if (mounted) setState(() => _status = 'Cooking…');
       final result = await widget.cooking.cook(widget.path);
       _saved = current;
+      await _takeCooked(result.bytes);
       widget.onCooked?.call(widget.path);
       widget.workspace.reloadAssets?.call(
         ModelImportSettings.cookedOf(widget.path),
@@ -193,6 +202,34 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
       if (mounted) setState(() => _status = 'Could not cook: $error');
       return false;
     }
+  }
+
+  /// The cooked copy's levels of detail, when it has them: what each made,
+  /// and the cooked model to preview them on.
+  Future<void> _readCooked() async {
+    try {
+      final file = PackageAssetPaths.of(
+        widget.cooking.root,
+      ).file(ModelImportSettings.cookedOf(widget.path));
+      if (!await file.exists()) return;
+      await _takeCooked(await file.readAsBytes());
+    } on Object {
+      // no cooked copy to read: nothing to preview
+    }
+  }
+
+  Future<void> _takeCooked(Uint8List bytes) async {
+    final renderer = _renderer;
+    if (!CookedModel.isCooked(bytes)) return;
+    final data = CookedModel.read(bytes, name: widget.path);
+    final gpu = data.lods == null || renderer == null ? null : await renderer.uploader.upload(data);
+    if (!mounted) return;
+    setState(() {
+      _built = data.lods;
+      _cookedGpu = gpu;
+      if (gpu == null) _previewLevel = 0;
+    });
+    _redraw();
   }
 
   // Materials as the settings change them, the textures kept.
@@ -215,8 +252,15 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
         ];
         final w = math.max(16, _size.width.round()),
             h = math.max(16, _size.height.round());
+        // A level of detail previewed: the cooked model, at that level.
+        final cooked = _cookedGpu;
+        final preview = _previewLevel > 0 && cooked != null;
         final scene = Render3DScene()
-          ..addModel(gpu.withMaterialValues(values), Matrix4.identity());
+          ..addModel(
+            (preview ? cooked : gpu).withMaterialValues(values),
+            Matrix4.identity(),
+            lod: preview ? (LodGroup(_built)..forcedLevel = _previewLevel) : null,
+          );
         // Over the backdrop every preview window has, with no sky.
         scene.environment
           ..sky = false
@@ -433,6 +477,19 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
           child: Text(_status, style: _label),
+        ),
+        ModelLodSection(
+          settings: s.lods,
+          onChanged: (v) => edit(v == null ? s.copyWith(clearLods: true) : s.copyWith(lods: v)),
+          built: _built,
+          previewLevel: _previewLevel,
+          onPreviewLevel: _cookedGpu == null
+              ? null
+              : (level) {
+                  setState(() => _previewLevel = level);
+                  _redraw();
+                },
+          onGenerate: isWritable ? save : null,
         ),
         if (data != null) ...[
           const EditorSectionHeader('Materials'),

@@ -6,7 +6,7 @@ import 'package:just_editor_core/just_editor_core.dart'
     show PackageAssetPaths, ProjectFiles;
 import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_graphics_engine/just_graphics_engine.dart'
-    show CookedModel, CookedResult, cookModel, cookStamp, modelFilesOf;
+    show CookedModel, CookedResult, ModelLodBuilder, cookModel, cookStamp, modelFilesOf;
 
 import 'cooked_head.dart' if (dart.library.js_interop) 'cooked_head_web.dart';
 
@@ -105,7 +105,7 @@ final class ModelCooking {
         for (final file in modelFilesOf(bytes))
           file: await File('$folder/$file').readAsBytes(),
       };
-      return stamp != cookStamp(bytes, settingsOf(path), files: files);
+      return stamp != cookStamp(bytes, settingsOf(path), files: files, lodBuilder: ModelLodBuilder.installed);
     } on Object {
       return true; // Missing, malformed or unreadable: cook (and report) again.
     }
@@ -123,6 +123,8 @@ final class ModelCooking {
       name: path,
       fetch: (uri) => File('$folder/$uri').readAsBytes(),
       settings: settingsOf(path),
+      // levels of detail, with whatever a kit installed to build them
+      lodBuilder: ModelLodBuilder.installed,
     );
     await ProjectFiles.writeBytes(
       _file(ModelImportSettings.cookedOf(path)).path,
