@@ -676,6 +676,10 @@ class JustGameEditorPlugin implements EnginePlugin {
         DefaultSystem.mapCollision,
       },
     );
+    // The level is edited (and play-tested) where it truly is: the world's
+    // origin never shifts on its own here, or a scene would be saved
+    // shifted.
+    engine.world.floatingOrigin.automatic = false;
     // While authoring, the output camera is the editor's view: the brain
     // keeps thinking but does not write to it. Play hands it over.
     isAuthoring.addListener(_syncCameraOwnership);
