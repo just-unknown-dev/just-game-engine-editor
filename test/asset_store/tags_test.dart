@@ -170,8 +170,10 @@ void main() {
     };
     expect(stages, {
       'just_animator_editor': ItemStage.beta,
+      'just_first_person_kit': ItemStage.beta,
       'just_input_editor': ItemStage.beta,
       'just_platformer_kit': ItemStage.beta,
+      'just_racing_kit': ItemStage.beta,
       'just_rig_editor': ItemStage.beta,
       'just_sprite_editor': ItemStage.beta,
       'just_third_person_kit': ItemStage.beta,
@@ -208,6 +210,6 @@ void main() {
       );
       checked.add(m.id);
     }
-    expect(checked, hasLength(8));
+    expect(checked, hasLength(10));
   });
 }

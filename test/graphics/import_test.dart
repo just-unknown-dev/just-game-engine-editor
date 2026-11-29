@@ -18,8 +18,6 @@ import 'package:just_game_engine_editor/src/graphics/graphics_3d/cooked_head.dar
 import '../support/real_io.dart';
 import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_graphics_engine/testing.dart';
-import 'package:just_graphics_engine/just_graphics_engine.dart'
-    show CookedModel;
 
 /// A box with a sun pointing down, a red point light 2 m up, and a socket.
 GlbWriter _lamp() {

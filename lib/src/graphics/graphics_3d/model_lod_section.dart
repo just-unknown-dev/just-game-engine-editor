@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/material.dart';
 import 'package:just_editor_core/just_editor_core.dart';
 import 'package:just_graphics_engine/just_graphics_engine.dart'
@@ -11,6 +12,7 @@ import 'package:just_graphics_engine/just_graphics_engine.dart'
 ///
 /// They are built when the model is cooked (its workspace's Save), by what
 /// a kit installed ([ModelLodBuilder.installed]: just_lod_kit's).
+@internal
 class ModelLodSection extends StatelessWidget {
   /// The section for [settings] (null: none), edited through [onChanged].
   const ModelLodSection({
