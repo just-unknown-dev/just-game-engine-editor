@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+For just_game_engine 2.2.0 (required, with just_game_engine_formats ^0.4.1): its glowing screen effects.
+
+### Added
+
+- A **Neon glow** preset for screen materials: bloom, chromatic aberration, a vignette and fine grain, the new screen effects of just_game_engine_formats.
+
 ## 0.2.0
 
 For the Animator (`just_animator_editor`) and just_game_engine 2.1's animator: override sets and actions are read from the project's files, and the checks and the Animator dock know layers. The Asset Store offers only plugin versions made for the project's engine and editor.
