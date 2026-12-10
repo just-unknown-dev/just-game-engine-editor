@@ -162,6 +162,18 @@ final class Material2DPreset {
       },
     ),
     Material2DPreset(
+      'neonGlow',
+      'Neon glow',
+      'Bright things glow, fringed colour, fine grain',
+      Material2DKind.screen,
+      {
+        'aberration': {'amount': 1.5},
+        'bloom': {'amount': 1.2, 'threshold': 0.45, 'radius': 14.0},
+        'vignette': {'amount': 0.45, 'softness': 0.6},
+        'grain': {'amount': 0.05, 'size': 1.0},
+      },
+    ),
+    Material2DPreset(
       'night',
       'Night',
       'Darker, bluer, the corners dim',
