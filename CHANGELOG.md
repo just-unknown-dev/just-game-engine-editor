@@ -5,6 +5,8 @@
 ### Added
 
 - **Casts shadows** on a point or spot light, in the inspector (`Light3DComponent.castShadows`, with the next just_game_engine).
+- **Glow at night** on a 3-D material: a lit window or a street lamp glows only when the scene's time of day is dark (`Material3DFile.glowsAtNight`, with the next just_game_engine_formats).
+- Time of day, weather, water, grass and sway (`TimeOfDayComponent`, `WeatherComponent`, `Water3DComponent`, `Grass3DComponent`, `Sway3DComponent`) can be added and set in the inspector, with the next just_game_engine.
 
 ## 0.2.1
 

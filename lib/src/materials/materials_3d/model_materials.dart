@@ -88,6 +88,7 @@ abstract final class ModelMaterials {
         },
         alphaCutoff: m.alphaCutoff.clamp(0.0, 1.0),
         doubleSided: m.doubleSided,
+        glowsAtNight: m.glowsAtNight,
         unlit: m.unlit,
         colorMap: await imageOf(color),
         metalRoughMap: await imageOf(m.metallicRoughnessTexture),

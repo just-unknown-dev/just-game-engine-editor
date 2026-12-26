@@ -518,6 +518,13 @@ extension Material3DWorkspaceFields on Material3DWorkspaceState {
               m.doubleSided,
               (x, v) => x.copyWith(doubleSided: v),
             ),
+            _toggle(
+              'Glow at night',
+              key: 'glowsAtNight',
+              'Only when it is dark',
+              m.glowsAtNight,
+              (x, v) => x.copyWith(glowsAtNight: v),
+            ),
           ]),
           _card('transparency', [
             _row(

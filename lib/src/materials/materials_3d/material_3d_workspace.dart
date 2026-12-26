@@ -863,6 +863,7 @@ class Material3DWorkspaceState extends State<Material3DWorkspace> {
       'emissionStrength',
       'unlit',
       'doubleSided',
+      'glowsAtNight',
     ],
     'transparency': ['alpha', 'opacity', 'alphaCutoff'],
     'maps': [
