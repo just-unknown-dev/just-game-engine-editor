@@ -137,9 +137,16 @@ void main() {
   }
 
   // Frames pumped while the GPU works.
-  Future<void> settle(WidgetTester tester, [int n = 12]) async {
-    for (var i = 0; i < n; i++) {
+  // Until the last picture asked for is drawn, however long the GPU takes (a
+  // software one a quarter of a second each).
+  Future<void> settle(
+    WidgetTester tester,
+    DecalPreviewRenderer renderer,
+  ) async {
+    var still = 0;
+    for (var i = 0; i < 400 && still < 4; i++) {
       await tester.pump(const Duration(milliseconds: 16));
+      still = (renderer.made?.framesInFlight ?? 0) == 0 ? still + 1 : 0;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 25)),
       );
@@ -202,7 +209,7 @@ void main() {
       for (var i = 0; i < shot.zoom; i++) {
         state.zoomBy(1);
       }
-      await settle(tester);
+      await settle(tester, renderer);
       final preview = state.previewDecals;
       expect(preview.liveDecals, greaterThan(0));
       expect(preview.meshes, greaterThan(0));
@@ -218,7 +225,7 @@ void main() {
       // Taken away, the stage is as it was where they lay.
       final withDecals = await rgba(tester, marked);
       state.clearDecals();
-      await settle(tester);
+      await settle(tester, renderer);
       final bare = await capture(tester, boundary);
       final without = await rgba(tester, bare);
       final area = tester.getRect(find.byKey(const ValueKey('preview:area')));

@@ -395,6 +395,12 @@ void main() {
         ),
         contains('cone'),
       );
+      expect(
+        Graphics3DInspectors.lightNote(
+          Light3DComponent(kind: Light3DKind.spot, castShadows: true),
+        ),
+        allOf(contains('cone'), contains('Its shadows')),
+      );
     });
   });
 

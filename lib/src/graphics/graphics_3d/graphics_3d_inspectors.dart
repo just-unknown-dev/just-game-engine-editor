@@ -39,7 +39,16 @@ abstract final class Graphics3DInspectors {
   ];
 
   /// What a light of [light]'s kind does, in a line.
-  static String lightNote(Light3DComponent light) => switch (light.kind) {
+  static String lightNote(Light3DComponent light) {
+    final note = _lightKindNote(light);
+    if (light.kind == Light3DKind.directional || !light.castShadows) {
+      return note;
+    }
+    return '$note Its shadows are drawn again when something in its reach '
+        'moves; the brightest lights at the camera have them.';
+  }
+
+  static String _lightKindNote(Light3DComponent light) => switch (light.kind) {
     Light3DKind.directional =>
       'Lights the whole scene from far away, along the entity\'s forward (+Z) axis, and casts the shadows. Turn the entity to aim it.',
     Light3DKind.point =>

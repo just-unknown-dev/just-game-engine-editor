@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Casts shadows** on a point or spot light, in the inspector (`Light3DComponent.castShadows`, with the next just_game_engine).
+
 ## 0.2.1
 
 For just_game_engine 2.2.0 (required, with just_game_engine_formats ^0.4.1): its glowing screen effects.
