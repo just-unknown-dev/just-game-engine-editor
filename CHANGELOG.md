@@ -30,6 +30,7 @@
 
 ### Fixed
 
+- A scene's loader waits for what the scene spawns as it plays, with the next just_game_engine: pressing Play has a city's cars and people there at once. They loaded only then, and turned up seconds later.
 - The ✕ of the decal, particle, material and model windows asks about unsaved changes. It closed the window and they were lost.
 
 ## 0.2.1

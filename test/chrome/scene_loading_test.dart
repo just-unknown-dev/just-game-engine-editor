@@ -213,6 +213,35 @@ void main() {
       expect(io.isBusy, isFalse, reason: 'the scene itself is open');
     });
 
+    test('it waits on what the scene spawns as it plays', () async {
+      // The blocks stand for a city's traffic: they spawn a car.
+      final car = Completer<void>();
+      final asked = <Set<String>>[];
+      scope.context.sceneNeeds
+        ..register<TransformComponent>((_, needs) => needs.models.add('car'))
+        ..addReader('models', (needs) {
+          asked.add(needs.models);
+          return car.future;
+        });
+      await io.open('level_test', assets: () => (done: 0, total: 0));
+      await pumpEventQueue();
+      expect(asked, [
+        {'car'},
+      ]);
+      for (var i = 0; i < 10; i++) {
+        io.loading.tick();
+      }
+      expect(io.loading.isWaitingOnAssets, isTrue);
+      expect(io.loading.progress.value!.total, 1);
+
+      car.complete();
+      await pumpEventQueue();
+      for (var i = 0; i < 10; i++) {
+        io.loading.tick();
+      }
+      expect(io.loading.isLoading, isFalse);
+    });
+
     test('an open that fails takes the loader with it', () async {
       final broken = SceneIO(
         scope: scope,

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:just_debugger/just_debugger.dart' show DebuggerLogLevel;
 import 'package:just_game_engine/just_game_engine.dart';
 import 'package:just_game_engine/just_game_engine_3d.dart'
@@ -100,13 +102,28 @@ class SceneIO {
       return opened;
     } finally {
       _busy = false;
+      final spawned = opened ? _loadSpawned() : null;
       // Failed, or nothing to count: the loader goes with the open.
       if (opened && assets != null) {
-        loading.watchAssets(assets);
+        loading.watchAssets(spawned == null ? assets : () => spawned(assets()));
       } else {
         loading.end();
       }
     }
+  }
+
+  /// Starts reading what the scene goes on to make as it plays — its
+  /// traffic, its crowd (`context.sceneNeeds`) — so Play begins with it
+  /// there. Adds it to the assets counted, as one more until it is all in;
+  /// null when the scene makes nothing.
+  AssetTally Function(AssetTally counted)? _loadSpawned() {
+    final registry = scope.context.sceneNeeds;
+    final needs = registry.ofWorld(world);
+    if (needs.isEmpty) return null;
+    var arrived = 0;
+    unawaited(registry.load(needs).whenComplete(() => arrived = 1));
+    return (counted) =>
+        (done: counted.done + arrived, total: counted.total + 1);
   }
 
   /// Lets a frame through once [clock] has run a [_slice]: the loader moves
