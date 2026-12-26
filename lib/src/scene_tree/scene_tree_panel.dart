@@ -73,6 +73,9 @@ class _SceneTreePanelState extends State<SceneTreePanel> {
   final FocusNode _keys = FocusNode(debugLabel: 'sceneTree');
   final TextEditingController _search = TextEditingController();
 
+  /// What hangs under what, kept from one build of the rows to the next.
+  final SceneTreeIndex _index = SceneTreeIndex();
+
   /// Whether the tree has the keyboard, so the selected row can say the
   /// arrows are about to act on it.
   bool _hasKeys = false;
@@ -330,6 +333,7 @@ class _SceneTreePanelState extends State<SceneTreePanel> {
 
   Widget _list() {
     final tree = SceneTreeModel.build(
+      index: _index,
       world: _world,
       rootOrder: _sceneState.rootOrder(_world),
       expanded: _tree.expanded.value,

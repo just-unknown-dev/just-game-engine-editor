@@ -430,12 +430,13 @@ class JustGameEditorPlugin implements EnginePlugin {
       view: () => scope.editorView,
       state: () => scope.designer3D,
       surfaceAt: (screen, ignore) =>
-          RayEntityPicker(tests: () => scope.pickTests).placementAt(
+          RayEntityPicker(
+            tests: () => scope.pickTests,
+            where: (e) => _isDrawn(e) && !ignore.contains(e),
+          ).placementAt(
             scope.editorView,
             screen,
-            engine.world.entities.where(
-              (e) => _isDrawn(e) && !ignore.contains(e),
-            ),
+            engine.world.query([TransformComponent]),
           ),
       candidates: () => engine.world.entities.where(_isDrawn),
       vertexSources: () => scope.pickTests.whereType<EntityVertexSource>(),

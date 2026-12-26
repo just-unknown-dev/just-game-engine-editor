@@ -53,6 +53,7 @@ class ViewportInput {
         hitTester3D ??
         Gizmo3DHitTester(
           tests: pickTests,
+          where: (e) => e.isActive && (isPickable?.call(e) ?? true),
           local: () => sceneState.localGizmo,
           pivot: gizmoPivot,
         );
@@ -375,20 +376,28 @@ class ViewportInput {
   /// The gizmo handle being dragged, or [GizmoHandle.none].
   GizmoHandle get activeHandle => _activeHandle ?? GizmoHandle.none;
 
+  /// What a pick may find. In 3-D the picker itself asks what may be
+  /// picked, only of what is under the pointer: all of it is handed over.
+  List<Entity> _candidates(EditorView view) {
+    final all = world.query([TransformComponent]);
+    if (!view.isPlanar && hitTester3D is Gizmo3DHitTester) return all.toList();
+    final pickable = isPickable;
+    return [
+      for (final e in all)
+        if (e.isActive && (pickable == null || pickable(e))) e,
+    ];
+  }
+
   /// What is under [localPosition] in the viewport, or null for bare
   /// level. The same hit test a click uses, so the menu opens on what a
   /// click would have selected.
   Entity? entityAt(Offset localPosition) {
     if (canvasSize == Size.zero) return null;
     final camera = cameraOf()..viewportSize = canvasSize;
-    final pickable = isPickable;
     final hit = _hitTesterFor(camera).hitTest(
       localPosition,
       sceneState.selectedEntity.value,
-      world
-          .query([TransformComponent])
-          .where((e) => e.isActive && (pickable == null || pickable(e)))
-          .toList(),
+      _candidates(camera),
       camera,
       canvasSize,
     );
@@ -517,17 +526,11 @@ class ViewportInput {
       }
     }
 
-    final pickable = isPickable;
-    final entities = world
-        .query([TransformComponent])
-        .where((e) => e.isActive && (pickable == null || pickable(e)))
-        .toList();
-
     final hit = _hitTesterFor(camera).hitTest(
       event.localPosition,
       // While a collider is edited the gizmo is not there to take hold of.
       collider != null ? null : sceneState.selectedEntity.value,
-      entities,
+      _candidates(camera),
       camera,
       canvasSize,
       mode: transformMode?.call() ?? TransformMode.all,

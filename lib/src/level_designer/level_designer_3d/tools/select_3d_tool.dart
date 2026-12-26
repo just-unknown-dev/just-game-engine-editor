@@ -77,10 +77,9 @@ class Select3DTool extends LevelToolHandler {
       if (!_adding) state.clearSelection();
       return;
     }
-    final picked = RayEntityPicker().pickInRect(view, rect, [
-      for (final e in context.world.query([jge.TransformComponent]))
-        if (e.isActive && controller.isPickable(e)) e,
-    ]);
+    final picked = RayEntityPicker(
+      where: (e) => e.isActive && controller.isPickable(e),
+    ).pickInRect(view, rect, context.world.query([jge.TransformComponent]));
     if (!_adding) state.clearSelection();
     for (final e in picked) {
       if (state.selectedEntity.value?.id == e.id ||

@@ -48,7 +48,12 @@ extension PluginSelection on JustGameEditorPlugin {
     final view = scope.editorView;
     final found = RayEntityPicker(
       tests: () => scope.pickTests,
-    ).placementAt(view, canvasPosition, engine.world.entities.where(_isDrawn));
+      where: _isDrawn,
+    ).placementAt(
+      view,
+      canvasPosition,
+      engine.world.query([TransformComponent]),
+    );
     if (found.onto != null) return found;
     final plane = workingPlane3D;
     final hit = plane.intersect(view.screenToRay(canvasPosition));

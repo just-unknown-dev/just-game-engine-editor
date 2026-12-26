@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Several entities edited together.** With more than one selected, the inspector shows what they share, and a change is made on all of them as one undo step. Where they differ, a mark says so; press it to give all of them the first one's value. Components can be added to and removed from all of them, and all switched on or off.
 - **Bake Map** on a World Map's card: pictures the level from above, 2-D or 3-D, into `assets/maps/`, for the next just_game_engine's `MiniMap` and `WorldMapView`. What moves by itself, and what is tagged `off_map`, is left out; a height cuts the roofs away. `WorldMapBaker` does it from code.
 - Mission triggers, map markers and saved games' components can be added and set in the inspector, with the next just_game_engine.
 - **Casts shadows** on a point or spot light, in the inspector (`Light3DComponent.castShadows`, with the next just_game_engine).

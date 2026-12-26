@@ -94,6 +94,7 @@ class EntityInspectorPanel extends StatelessWidget {
     }
     if (sceneState.hasMultiSelection) {
       return _MultiSelectionPanel(
+        scope: scope,
         sceneState: sceneState,
         onGroupSelection: onGroupSelection,
       );
@@ -249,41 +250,115 @@ class _TileSelectionCard extends StatelessWidget {
 
 // ── Multi-selection panel ─────────────────────────────────────────────────────
 
+/// Several entities selected: what they share, edited on all of them.
 class _MultiSelectionPanel extends StatelessWidget {
   const _MultiSelectionPanel({
+    required this.scope,
     required this.sceneState,
     required this.onGroupSelection,
   });
 
+  final EditorScope scope;
   final EditorSceneState sceneState;
   final VoidCallback onGroupSelection;
 
   @override
   Widget build(BuildContext context) {
-    final count = sceneState.multiSelectedIds.value.length;
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            '$count entities selected',
-            style: TextStyle(
-              color: EditorTheme.textSecondary,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 12),
-          EditorButton(
-            label: 'Group $count entities',
-            icon: Icons.folder_open_rounded,
-            onPressed: onGroupSelection,
-          ),
-        ],
+    final entities = sceneState.selectedEntities;
+    final count = entities.length;
+    if (count == 0) return const SizedBox.shrink();
+    final on = entities.where((e) => e.isActive).length;
+    final cards = [
+      ...buildSharedSections(
+        entities: entities,
+        sceneState: sceneState,
+        scope: scope,
       ),
+      AddComponentPicker(
+        // One picker per selection: it remembers what it has open.
+        key: ValueKey((entities.first.id, count)),
+        entity: entities.first,
+        others: entities.sublist(1),
+        sceneState: sceneState,
+        scope: scope,
+      ),
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(8),
+      scrollCacheExtent: const ScrollCacheExtent.pixels(400),
+      children: [
+        Container(
+          height: 34,
+          padding: const EdgeInsets.only(right: 4),
+          decoration: BoxDecoration(
+            color: EditorTheme.inputBg.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: EditorTheme.border),
+          ),
+          child: Row(
+            children: [
+              SceneTreeRowButton(
+                icon: on == count
+                    ? Icons.check_box_rounded
+                    : on == 0
+                    ? Icons.check_box_outline_blank_rounded
+                    : Icons.indeterminate_check_box_rounded,
+                tooltip: on == count
+                    ? 'All on in the game — click to turn them off'
+                    : on == 0
+                    ? 'All off in the game — click to turn them on'
+                    : '$on of $count on in the game — click to turn all on',
+                faded: on == 0,
+                onPressed: () => _setEnabled(entities, on < count),
+              ),
+              Expanded(
+                child: Text(
+                  '$count entities selected',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: EditorTheme.textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              EditorButton(
+                label: 'Group',
+                icon: Icons.folder_open_rounded,
+                onPressed: onGroupSelection,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        _Notice(
+          icon: Icons.select_all_rounded,
+          tint: EditorTheme.primaryBright,
+          message:
+              'What is changed here is changed on all $count. The values are '
+              '${entities.first.name ?? 'the first one'}\'s; a mark says '
+              'where the others differ.',
+        ),
+        for (final card in cards)
+          Padding(padding: const EdgeInsets.only(top: 6), child: card),
+      ],
     );
   }
+
+  void _setEnabled(List<Entity> entities, bool enabled) => scope.history.push(
+    CompositeCommand(
+      label: '${enabled ? 'Enable' : 'Disable'} ${entities.length} entities',
+      commands: [
+        for (final entity in entities)
+          if (entity.isActive != enabled)
+            SetEnabledCommand(
+              sceneState: sceneState,
+              entity: entity,
+              enabled: enabled,
+            ),
+      ],
+    ),
+  );
 }
 
 // ── Per-entity inspector ──────────────────────────────────────────────────────

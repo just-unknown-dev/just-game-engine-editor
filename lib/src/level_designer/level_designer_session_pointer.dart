@@ -83,14 +83,11 @@ extension LevelDesignerSessionPointer on LevelDesignerSession {
     EditorView view,
     Offset screen, {
     Set<jge.Entity> ignore = const {},
-  }) => RayEntityPicker(tests: () => scope.pickTests).placementAt(
-    view,
-    screen,
-    world.entities.where(
-      (e) =>
-          e.isActive && controller.isShownInViewport(e) && !ignore.contains(e),
-    ),
-  );
+  }) => RayEntityPicker(
+    tests: () => scope.pickTests,
+    where: (e) =>
+        e.isActive && controller.isShownInViewport(e) && !ignore.contains(e),
+  ).placementAt(view, screen, world.query([jge.TransformComponent]));
 
   /// Takes up the Move, Scale or Rotate mode just chosen: those are the
   /// select tool's gizmos, so it is picked up — unless tiles are selected

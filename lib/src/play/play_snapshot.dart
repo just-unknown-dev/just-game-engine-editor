@@ -268,6 +268,7 @@ class PlaySnapshot {
         children.childIds
           ..clear()
           ..addAll(ids);
+        world.markStructureChanged();
       }
     }
   }

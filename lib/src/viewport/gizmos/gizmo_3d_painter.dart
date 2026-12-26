@@ -342,13 +342,14 @@ void paintGizmo3D(
 /// Hit-tests in 3-D: the selected entity's [Gizmo3DPainter] handles first, then
 /// the entity under the pointer by [picker] ([RayEntityPicker]).
 class Gizmo3DHitTester extends Gizmo2DHitTester {
-  /// A hit tester picking with [picker], with the gizmo in the entity's own
-  /// axes while [local] says so.
+  /// A hit tester picking with [picker] of what [where] passes, with the
+  /// gizmo in the entity's own axes while [local] says so.
   Gizmo3DHitTester({
     EntityRayTestList? tests,
+    bool Function(Entity entity)? where,
     bool Function()? local,
     this.pivot,
-  }) : picker = RayEntityPicker(tests: tests),
+  }) : picker = RayEntityPicker(tests: tests, where: where),
        _local = local;
 
   /// Where the gizmo sits on the selection; the selected entity when null.
