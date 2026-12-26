@@ -61,6 +61,7 @@ import 'commands/built_in_commands.dart';
 import '../camera/game_preview_style.dart';
 import '../problems/problem_scan.dart';
 import '../project/flutter_pin_check.dart';
+import '../world_map/world_map.dart';
 
 part 'editor_visibility.dart';
 part 'editor_debugger_attach.dart';
@@ -1547,6 +1548,7 @@ class JustGameEditorPlugin implements EnginePlugin {
       rendering.backgroundColor = _gameBackdrop!;
       _gameBackdrop = null;
     }
+    GameBackdrop.of(scope).color = _gameBackdrop;
   }
 
   /// How often the level is drawn while a workspace is open over it. It is

@@ -33,6 +33,7 @@ import '../project/flutter_pin_check.dart';
 import '../tags/tag_checks.dart';
 import '../assets/json_workspace.dart';
 import '../tileset/tileset_workspace.dart';
+import '../world_map/world_map.dart';
 
 /// The editor's own tools, arriving the way a module's do: its field
 /// editors and inspector extras, its commands and keys, the Level
@@ -81,6 +82,7 @@ class BuiltInEditorModule extends EditorModule {
     ...PhysicsBodyExtras.all(scope),
     ...BuiltInCameraContributions.extras,
     ...BuiltInTileContributions.extras,
+    ...WorldMapContributions.extras,
     if (_physics3D) ...BuiltInPhysics3DContributions.extras,
   ];
 

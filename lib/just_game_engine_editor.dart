@@ -37,3 +37,4 @@ export 'src/level_map/level_map.dart'
 export 'src/play/play.dart' show EditorPlayState;
 export 'src/plugin/plugin.dart' show BuiltInEditorModule, JustGameEditorPlugin;
 export 'src/viewport/viewport.dart' show Gizmo2DPainter;
+export 'src/world_map/world_map.dart' show WorldMapBake, WorldMapBaker;

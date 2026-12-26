@@ -63,6 +63,8 @@ const _layers = [
   ['assets', 'timeline'],
   // The inspector and the Level Designer, over everything above.
   ['inspector', 'level_designer'],
+  // The level's map: it takes in what the designer sees.
+  ['world_map'],
   // The composition root: the plugin, its module, commands and input.
   ['plugin'],
   // The windows over the game.

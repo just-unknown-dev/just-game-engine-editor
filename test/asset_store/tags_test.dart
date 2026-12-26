@@ -169,6 +169,7 @@ void main() {
           ).stage,
     };
     expect(stages, {
+      'just_ai_editor': ItemStage.beta,
       'just_animator_editor': ItemStage.beta,
       'just_crowd_kit': ItemStage.beta,
       'just_first_person_kit': ItemStage.beta,
@@ -215,6 +216,6 @@ void main() {
       );
       checked.add(m.id);
     }
-    expect(checked, hasLength(15));
+    expect(checked, hasLength(16));
   });
 }

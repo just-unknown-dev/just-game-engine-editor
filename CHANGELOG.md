@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Bake Map** on a World Map's card: pictures the level from above, 2-D or 3-D, into `assets/maps/`, for the next just_game_engine's `MiniMap` and `WorldMapView`. What moves by itself, and what is tagged `off_map`, is left out; a height cuts the roofs away. `WorldMapBaker` does it from code.
+- Mission triggers, map markers and saved games' components can be added and set in the inspector, with the next just_game_engine.
 - **Casts shadows** on a point or spot light, in the inspector (`Light3DComponent.castShadows`, with the next just_game_engine).
 - **Glow at night** on a 3-D material: a lit window or a street lamp glows only when the scene's time of day is dark (`Material3DFile.glowsAtNight`, with the next just_game_engine_formats).
 - `package:just_game_engine_editor/cook.dart` (`ReleaseCook`): cooks a game's models and material maps for a platform. `just game cook` runs it.
