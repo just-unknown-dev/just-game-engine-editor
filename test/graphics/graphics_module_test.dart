@@ -224,8 +224,11 @@ void main() {
         final module = BuiltInGraphics3DModule(root: Directory.systemTemp.path);
         _scope([module]);
         expect(module.assetKinds.map((k) => k.id), ['model', 'cookedModel']);
-        final model = module.workspaces.single;
+        final [model, picture] = module.workspaces.toList();
         expect(model.id, BuiltInGraphics3DModule.workspaceId);
+        // Opened from its menu: a picture opens in what draws it.
+        expect(picture.id, BuiltInGraphics3DModule.textureWorkspaceId);
+        expect(picture.matchOf('assets/maps/wall.png'), 0);
         expect(
           model.matchOf('assets/models/crate.glb'),
           greaterThan(0),

@@ -15,6 +15,7 @@ import '../support/test_scope.dart';
 import 'package:just_editor_core/host.dart';
 import 'package:just_game_engine_editor/src/chrome/editor_overlay.dart';
 import 'package:just_game_engine_editor/src/tileset/tileset_workspace.dart';
+import 'package:just_game_engine_editor/src/audio/sound_workspace.dart';
 import 'package:just_game_engine_editor/src/assets/json_workspace.dart';
 
 class _PaintModule extends EditorModule {
@@ -68,12 +69,14 @@ class _PaintModule extends EditorModule {
 void main() {
   test('a module lists workspaces; a file opens in the one that fits best', () {
     final scope = testScope(modules: [_PaintModule()]);
-    // The tileset editor and the JSON viewer are the editor's own
-    // workspaces and are always there; the module's come between them.
+    // The tileset editor, the sound window and the JSON viewer are the
+    // editor's own workspaces and are always there; the module's come
+    // before the last.
     expect(
       [for (final w in scope.workspaces) w.id],
       [
         TilesetWorkspace.workspaceId,
+        SoundWorkspace.workspaceId,
         'paint',
         'graph',
         JsonWorkspace.workspaceId,
@@ -110,7 +113,11 @@ void main() {
     scope.reload();
     expect(
       [for (final w in scope.workspaces) w.id],
-      [TilesetWorkspace.workspaceId, JsonWorkspace.workspaceId],
+      [
+        TilesetWorkspace.workspaceId,
+        SoundWorkspace.workspaceId,
+        JsonWorkspace.workspaceId,
+      ],
       reason: "only the editor's own are left",
     );
     expect(scope.activeWorkspace.value, isNull);

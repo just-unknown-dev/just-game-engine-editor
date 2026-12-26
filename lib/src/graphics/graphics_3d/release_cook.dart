@@ -4,10 +4,12 @@ import 'dart:typed_data';
 import 'package:just_editor_core/io.dart';
 import 'package:just_editor_core/just_editor_core.dart' show ProjectFiles;
 import 'package:just_game_engine/just_game_engine_3d.dart';
+import 'package:just_game_engine_formats/just_game_engine_formats.dart' show AudioImportSettings, WaveFile;
 import 'package:just_graphics_engine/just_graphics_engine.dart'
     show CookedModel, Ktx2, ModelLodBuilder, cookModel, cookStamp, cookTexture, modelFilesOf, repackModel, textureStamp;
 
 import 'model_cooking.dart';
+import 'texture_imports.dart';
 
 /// What [ReleaseCook] made of one file.
 final class ReleaseCookedFile {
@@ -24,7 +26,7 @@ final class ReleaseCookedFile {
     this.error,
   });
 
-  /// The model or map, a project path.
+  /// The model, map or sound, a project path.
   final String path;
 
   /// The project path its cooked copy is read from in a game; null when it
@@ -64,15 +66,16 @@ final class ReleaseCookedFile {
   };
 }
 
-/// Cooks a project's models and material maps for a release, their textures
-/// packed as its platform's GPUs read them, into a folder of their own: the
-/// project's files stay as they are. `just game cook` runs it.
+/// Cooks a project's models, material maps and sounds for a release, as
+/// their import settings say, their textures packed as its platform's GPUs
+/// read them, into a folder of their own: the project's files stay as they
+/// are. `just game cook` runs it.
 ///
 /// Decodes images with Flutter: run it where `dart:ui` is (a Flutter test,
 /// or the editor).
 final class ReleaseCook {
   /// Cooks the project at [root] into [out], packing textures as
-  /// [compression] where a model's settings leave it open.
+  /// [compression] where a file's settings leave it open.
   ReleaseCook({
     required String root,
     required String out,
@@ -90,10 +93,11 @@ final class ReleaseCook {
   final TextureCompression compression;
 
   late final ModelCooking _models = ModelCooking(root: root);
+  late final TextureImports _textures = TextureImports(root: root);
 
   /// Does what the job file at [path] asks — `root`, `out`, `compression`
-  /// and the `models` and `maps` to cook — and writes what came of it to
-  /// its `result`.
+  /// and the `models`, `maps` and `sounds` to cook — and writes what came
+  /// of it to its `result`.
   static Future<void> runJob(String path) async {
     final job = jsonDecode(await File(path).readAsString()) as Map<String, dynamic>;
     final cook = ReleaseCook(
@@ -108,11 +112,16 @@ final class ReleaseCook {
       for (final MapEntry(:key, :value) in (job['maps'] as Map).entries)
         await cook.map(key as String, srgb: value as bool),
     ];
+    final sounds = [
+      // An older `just` names none.
+      for (final p in job['sounds'] as List? ?? const []) await cook.sound(p as String),
+    ];
     await ProjectFiles.writeString(
       job['result'] as String,
       jsonEncode({
         'models': [for (final f in models) f.toJson()],
         'maps': [for (final f in maps) f.toJson()],
+        'sounds': [for (final f in sounds) f.toJson()],
       }),
     );
   }
@@ -200,13 +209,15 @@ final class ReleaseCook {
     }
   }
 
-  /// Cooks the picture at [path], a material's map: a colour ([srgb]) or
-  /// numbers.
+  /// Cooks the picture at [path], a material's map, with its import
+  /// settings: a colour ([srgb]) or numbers.
   Future<ReleaseCookedFile> map(String path, {required bool srgb}) async {
     final output = Ktx2.cookedOf(path);
     try {
       final bytes = await File('$root/$path').readAsBytes();
-      final stamp = textureStamp(bytes, srgb: srgb, compression: compression);
+      final settings = _textures.settingsOf(path);
+      final packed = settings.compression.or(compression), maxSize = settings.maxSize;
+      final stamp = textureStamp(bytes, srgb: srgb, compression: packed, maxSize: maxSize);
       ReleaseCookedFile done(Uint8List cooked, {required bool fresh}) {
         final levels = Ktx2.read(cooked, name: path).levels;
         return ReleaseCookedFile(
@@ -224,7 +235,36 @@ final class ReleaseCook {
         final there = await file.readAsBytes();
         if (Ktx2.stampOf(there) == stamp) return done(there, fresh: true);
       }
-      final cooked = await cookTexture(bytes, srgb: srgb, compression: compression);
+      final cooked = await cookTexture(bytes, srgb: srgb, compression: packed, maxSize: maxSize);
+      await ProjectFiles.writeBytes(file.path, cooked);
+      return done(cooked, fresh: false);
+    } on Object catch (error) {
+      return ReleaseCookedFile(path, error: '$error');
+    }
+  }
+
+  /// Cooks the sound at [path], a `.wav`, with its import settings. It
+  /// ships in its own place.
+  Future<ReleaseCookedFile> sound(String path) async {
+    try {
+      final bytes = await File('$root/$path').readAsBytes();
+      final settings = AudioImportSettings.fromJson(
+        jsonDecode(await File('$root/${AudioImportSettings.sidecarOf(path)}').readAsString()) as Map<String, dynamic>,
+      );
+      ReleaseCookedFile done(Uint8List cooked, {required bool fresh}) => ReleaseCookedFile(
+        path,
+        output: path,
+        sourceBytes: bytes.length,
+        bytes: cooked.length,
+        fresh: fresh,
+      );
+
+      final file = File('$out/$path');
+      if (await file.exists()) {
+        final there = await file.readAsBytes();
+        if (WaveFile.stampOf(there) == WaveFile.stampFor(bytes, settings)) return done(there, fresh: true);
+      }
+      final cooked = WaveFile.cook(bytes, settings);
       await ProjectFiles.writeBytes(file.path, cooked);
       return done(cooked, fresh: false);
     } on Object catch (error) {

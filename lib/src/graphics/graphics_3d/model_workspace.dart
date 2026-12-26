@@ -336,6 +336,13 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
     return view;
   }
 
+  /// The ✕: it goes, once its unsaved work is saved or let go.
+  Future<void> _close() async {
+    if (await mayLeaveUnsaved(context, dirty: dirty, save: save)) {
+      widget.workspace.onClose();
+    }
+  }
+
   @override
   void dispose() {
     _image?.dispose();
@@ -390,7 +397,7 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
               ],
               fullScreen: widget.workspace.fullScreen,
               onToggleFullScreen: widget.workspace.onToggleFullScreen,
-              onClose: widget.workspace.onClose,
+              onClose: _close,
             ),
             Expanded(
               child: Row(

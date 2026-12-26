@@ -18,6 +18,8 @@ import 'model_expansion.dart';
 import 'model_ray_test.dart';
 import 'model_thumbnails.dart';
 import 'model_workspace.dart';
+import 'texture_imports.dart';
+import 'texture_workspace.dart';
 
 /// The editor's 3-D graphics: models, lights and the environment.
 ///
@@ -87,6 +89,9 @@ class BuiltInGraphics3DModule extends EditorModule {
 
   /// The model workspace's id.
   static const String workspaceId = 'graphics.model';
+
+  /// The id of a picture's import settings.
+  static const String textureWorkspaceId = 'graphics.texture';
 
   /// The Place with its lights and sockets action's id.
   static const String placeId = 'graphics.place';
@@ -196,6 +201,17 @@ class BuiltInGraphics3DModule extends EditorModule {
         onCooked: _reload,
       ),
     ),
+    // Opened from a picture's menu: pictures open in what draws them.
+    WorkspaceDefinition(
+      id: textureWorkspaceId,
+      label: 'Texture',
+      icon: Icons.texture_rounded,
+      build: (context, workspace) => TextureWorkspace(
+        path: workspace.path!,
+        imports: TextureImports(root: _root),
+        workspace: workspace,
+      ),
+    ),
   ];
 
   // A changed file — a material, a map, a shape's texture, the skybox — is
@@ -204,6 +220,15 @@ class BuiltInGraphics3DModule extends EditorModule {
 
   @override
   List<AssetAction> get assetActions => [
+    AssetAction(
+      id: 'graphics.texture',
+      label: 'Import settings…',
+      icon: Icons.tune_rounded,
+      appliesTo: (path, {required isDirectory}) =>
+          !isDirectory && TextureImports.isPicture(path),
+      run: (scope, path) =>
+          scope.openWorkspace(textureWorkspaceId, path: path),
+    ),
     AssetAction(
       id: 'graphics.cook',
       label: 'Cook',

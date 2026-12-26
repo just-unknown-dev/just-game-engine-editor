@@ -21,9 +21,16 @@
 - Mission triggers, map markers and saved games' components can be added and set in the inspector, with the next just_game_engine.
 - **Casts shadows** on a point or spot light, in the inspector (`Light3DComponent.castShadows`, with the next just_game_engine).
 - **Glow at night** on a 3-D material: a lit window or a street lamp glows only when the scene's time of day is dark (`Material3DFile.glowsAtNight`, with the next just_game_engine_formats).
-- `package:just_game_engine_editor/cook.dart` (`ReleaseCook`): cooks a game's models and material maps for a platform. `just game cook` runs it.
+- **Import settings for textures and sounds**, from a file's menu in the Assets dock (a sound's also by opening it). `just game build --cook` goes by them; the files themselves stay as they are.
+  - A picture 3-D materials use: its largest side, and Auto, None, ETC2 or BC7. It is shown as it ships on phones, on Macs, and on Windows and the web, beside the file, with its GPU memory and file size and the materials that use it.
+  - A `.wav`: one channel, fewer samples a second, silence cut off at the ends. Its waveform is drawn and it is played, as the file or as it ships. Other sounds are played and ship as they are.
+- `package:just_game_engine_editor/cook.dart` (`ReleaseCook`): cooks a game's models, material maps and sounds for a platform. `just game cook` runs it.
 - **Textures** in a model's import settings: Auto (plain while you work, packed for each platform by `just game cook`), None, ETC2 or BC7. ETC2 and ASTC were listed before and did nothing.
 - Time of day, weather, water, grass and sway (`TimeOfDayComponent`, `WeatherComponent`, `Water3DComponent`, `Grass3DComponent`, `Sway3DComponent`) can be added and set in the inspector, with the next just_game_engine.
+
+### Fixed
+
+- The ✕ of the decal, particle, material and model windows asks about unsaved changes. It closed the window and they were lost.
 
 ## 0.2.1
 

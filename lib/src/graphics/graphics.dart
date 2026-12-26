@@ -20,3 +20,5 @@ export 'graphics_3d/model_ray_test.dart';
 export 'graphics_3d/model_thumbnails.dart';
 export 'graphics_3d/model_workspace.dart';
 export 'graphics_3d/release_cook.dart';
+export 'graphics_3d/texture_imports.dart';
+export 'graphics_3d/texture_workspace.dart';

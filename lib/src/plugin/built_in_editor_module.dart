@@ -16,6 +16,7 @@ import '../prefabs/prefab_files.dart';
 import '../prefabs/prefab_inspector.dart';
 import '../level_designer/level_designer_3d/built_in_designer_3d_contributions.dart';
 import '../audio/built_in_audio_contributions.dart';
+import '../audio/sound_workspace.dart';
 import '../graphics/graphics_2d/built_in_lighting_2d_contributions.dart';
 import '../camera/built_in_camera_contributions.dart';
 import '../physics/physics_3d/built_in_physics_3d_contributions.dart';
@@ -157,6 +158,7 @@ class BuiltInEditorModule extends EditorModule {
   @override
   List<WorkspaceDefinition> get workspaces => [
     TilesetWorkspace.definition,
+    SoundWorkspace.definition,
     JsonWorkspace.definition,
   ];
 
@@ -195,7 +197,10 @@ class BuiltInEditorModule extends EditorModule {
   List<EntityIcon> get entityIcons => BuiltInTileContributions.entityIcons;
 
   @override
-  List<AssetAction> get assetActions => BuiltInTileContributions.assetActions;
+  List<AssetAction> get assetActions => [
+    ...BuiltInTileContributions.assetActions,
+    ...BuiltInAudioContributions.assetActions,
+  ];
 
   @override
   Map<jge.SceneMode, EditorView Function(EditorScope scope)>

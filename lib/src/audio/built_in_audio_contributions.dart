@@ -3,6 +3,7 @@ import 'package:just_game_engine/just_game_engine.dart' as jge;
 
 import 'package:just_editor_core/host.dart';
 import 'audio_range_overlay.dart';
+import 'sound_workspace.dart';
 
 /// What the editor itself brings for sound, through the seams a module
 /// uses: a marker on every sound source and on the listener, how far a
@@ -36,6 +37,19 @@ abstract final class BuiltInAudioContributions {
 
   /// How far a selected 3-D source carries.
   static List<ViewportOverlay> get viewportOverlays => [AudioRangeOverlay()];
+
+  /// A sound's import settings, from its menu.
+  static List<AssetAction> get assetActions => [
+    AssetAction(
+      id: 'audio.import',
+      label: 'Import settings…',
+      icon: Icons.tune_rounded,
+      appliesTo: (path, {required isDirectory}) =>
+          !isDirectory && AssetKind.audio.matches(path),
+      run: (scope, path) =>
+          scope.openWorkspace(SoundWorkspace.workspaceId, path: path),
+    ),
+  ];
 
   /// The Add menu's Audio group.
   static const PrefabCategory category = PrefabCategory(

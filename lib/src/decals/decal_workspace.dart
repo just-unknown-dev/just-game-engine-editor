@@ -456,6 +456,13 @@ class DecalWorkspaceState extends State<DecalWorkspace>
     return KeyEventResult.handled;
   }
 
+  /// The ✕: it goes, once its unsaved work is saved or let go.
+  Future<void> _close() async {
+    if (await mayLeaveUnsaved(context, dirty: dirty, save: save)) {
+      widget.workspace.onClose();
+    }
+  }
+
   @override
   void dispose() {
     _changes?.cancel();
@@ -488,7 +495,7 @@ class DecalWorkspaceState extends State<DecalWorkspace>
               tools: [if (_loaded) _presetMenu()],
               fullScreen: widget.workspace.fullScreen,
               onToggleFullScreen: widget.workspace.onToggleFullScreen,
-              onClose: widget.workspace.onClose,
+              onClose: _close,
             ),
             Expanded(child: _loaded ? _panels() : _unread()),
           ],

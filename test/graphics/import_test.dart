@@ -265,6 +265,7 @@ void main() {
       );
       addTearDown(scope.dispose);
       final cooked = <String>[];
+      var closed = 0;
       final key = GlobalKey<ModelWorkspaceState>();
       await tester.pumpWidget(
         MaterialApp(
@@ -276,7 +277,7 @@ void main() {
               thumbnails: ModelThumbnails(root: dir.path),
               workspace: WorkspaceContext(
                 scope: scope,
-                onClose: () {},
+                onClose: () => closed++,
                 path: path,
               ),
               onCooked: cooked.add,
@@ -304,6 +305,14 @@ void main() {
       state.redo();
       expect(state.settings.materials['shade']!.roughness, 0.1);
       expect(state.dirty, isTrue);
+
+      // The ✕ asks before it lets them go.
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Cancel'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(closed, 0);
 
       await tester.runAsync(state.save);
       expect(cooked, [path]);

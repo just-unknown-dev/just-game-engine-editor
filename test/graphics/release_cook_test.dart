@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_game_engine_editor/src/graphics/graphics_3d/release_cook.dart';
+import 'package:just_game_engine_formats/just_game_engine_formats.dart' show AudioImportSettings, WaveFile;
 import 'package:just_graphics_engine/just_graphics_engine.dart' show Ktx2;
 import 'package:just_graphics_engine/testing.dart';
 
@@ -127,6 +128,35 @@ void main() {
     File('${project.path}/$wall').writeAsBytesSync(png);
     expect((await c.model(sign)).fresh, isFalse);
     expect((await c.map(wall, srgb: false)).fresh, isFalse);
+  });
+
+  test("a map and a sound are cooked as their import settings say", () async {
+    void settings(String path, Map<String, Object?> json) =>
+        File('${project.path}/$path.import.json').writeAsStringSync(jsonEncode(json));
+    settings(wall, const TextureImportSettings(maxSize: 32, compression: TextureCompression.none).toJson());
+    final c = cook(TextureCompression.etc2);
+    final map = await c.map(wall, srgb: true);
+    final top = Ktx2.read(File('${out.path}/${map.output}').readAsBytesSync()).levels.first;
+    expect((top.width, top.height), (32, 16));
+    expect(top, isA<RgbaImage>(), reason: 'never packed, a phone or not');
+    expect((await c.map(wall, srgb: true)).fresh, isTrue);
+    settings(wall, const TextureImportSettings(maxSize: 64).toJson());
+    expect((await c.map(wall, srgb: true)).fresh, isFalse);
+
+    const hit = 'assets/hit.wav';
+    final tone = Float32List.fromList([for (var i = 0; i < 4410; i++) i % 100 / 200]);
+    File('${project.path}/$hit').writeAsBytesSync(WaveFile([tone, tone], sampleRate: 44100).write());
+    settings(hit, const AudioImportSettings(mono: true).toJson());
+    final sound = await c.sound(hit);
+    expect(sound.error, isNull);
+    expect(sound.output, hit, reason: 'in its own place');
+    expect(sound.bytes, closeTo(sound.sourceBytes / 2, 100));
+    expect(WaveFile.read(File('${out.path}/$hit').readAsBytesSync()).channels, hasLength(1));
+    expect((await c.sound(hit)).fresh, isTrue);
+    settings(hit, const AudioImportSettings(mono: true, maxSampleRate: 22050).toJson());
+    expect((await c.sound(hit)).fresh, isFalse);
+    File('${project.path}/$hit').writeAsStringSync('OggS');
+    expect((await c.sound(hit)).error, isNotEmpty);
   });
 
   test("a model that ships cooked has its textures packed", () async {
