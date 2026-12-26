@@ -29,7 +29,6 @@ export 'level_designer_3d/panels/space_status_controls.dart';
 export 'level_designer_3d/panels/view_3d_panel.dart';
 export 'level_designer_3d/panels/view_cube.dart';
 export 'level_designer_3d/shapes/collider_3d_size_handles.dart';
-export 'level_designer_3d/shapes/face_handles.dart';
 export 'level_designer_3d/shapes/polygon_3d_handles.dart';
 export 'level_designer_3d/shapes/shape_3d_pictures.dart';
 export 'level_designer_3d/shapes/shape_3d_prefabs.dart';

@@ -2,7 +2,6 @@ import 'package:just_game_engine/just_game_engine.dart';
 import 'package:just_game_engine/just_game_engine_3d.dart';
 
 import 'package:just_editor_core/host.dart';
-import 'face_handles.dart';
 
 /// Size handles on a selected [Collider3DComponent]'s faces — a solid's or a
 /// trigger's: a box's width, height and depth, a ball's radius, a capsule's

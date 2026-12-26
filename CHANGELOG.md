@@ -4,6 +4,12 @@
 
 ### Added
 
+- **The look of a 3-D level**, with the next just_game_engine:
+  - The Add menu has **Lights** (sun, point, spot, picture volume) and **Outdoors** (sky, time of day, weather, sea, lake, grass).
+  - A Time of day's hour is dragged along a strip of its day, with sunrise, noon, sunset and midnight to press. The weather is chosen by its picture. A light's colour has the colours of real lamps and skies. A post-process volume has looks to start from: warm film, cold, vivid, bleak, noir, old photo, dream.
+  - A light's range, a spot's cone, a picture volume's box, a lake's and a field of grass's sides are dragged in the viewport, and a selected volume, lake or field is outlined.
+  - Weather, wind and water move while the level is edited. They stood still until Play.
+  - Notes say which of two skies or times of day is used, and that a time of day brings its own sun.
 - **Several entities edited together.** With more than one selected, the inspector shows what they share, and a change is made on all of them as one undo step. Where they differ, a mark says so; press it to give all of them the first one's value. Components can be added to and removed from all of them, and all switched on or off.
 - **Bake Map** on a World Map's card: pictures the level from above, 2-D or 3-D, into `assets/maps/`, for the next just_game_engine's `MiniMap` and `WorldMapView`. What moves by itself, and what is tagged `off_map`, is left out; a height cuts the roofs away. `WorldMapBaker` does it from code.
 - Mission triggers, map markers and saved games' components can be added and set in the inspector, with the next just_game_engine.

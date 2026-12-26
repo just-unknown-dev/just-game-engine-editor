@@ -9,6 +9,10 @@ import 'package:just_game_engine/just_game_engine.dart';
 
 import 'graphics_3d_inspectors.dart';
 import 'graphics_3d_overlays.dart';
+import 'look/area_overlay.dart';
+import 'look/look_contributions.dart';
+import 'look/look_handles.dart';
+import 'look/look_prefabs.dart';
 import 'model_cooking.dart';
 import 'model_expansion.dart';
 import 'model_ray_test.dart';
@@ -28,6 +32,11 @@ import 'model_workspace.dart';
 ///   ([CameraFrustumOverlay]);
 /// - **inspector sections** for Model, Light and Environment
 ///   ([Graphics3DInspectors]);
+/// - **the look of a level** ([LookContributions]): lights, sky, time of
+///   day, weather, water, grass and picture volumes in the Add menu; a strip
+///   of the day, the weathers, lamp colours and picture looks to press; a
+///   light's reach, a cone and an area's sides to drag; and the weather and
+///   the water shown moving while the level is edited;
 /// - **importing**: a model opens in a workspace of its settings and
 ///   materials with a live preview ([ModelWorkspace]); saved, it is cooked
 ///   ([ModelCooking]) and the game loads the cooked copy. Models with
@@ -103,8 +112,19 @@ class BuiltInGraphics3DModule extends EditorModule {
   @override
   void onRegister(EditorModuleContext context) => _scope = context.scope;
 
+  bool _playing = false;
+
   @override
-  void onUpdate(double deltaTime) => _attach();
+  void onPlayStateChanged(bool playing) => _playing = playing;
+
+  @override
+  void onUpdate(double deltaTime) {
+    _attach();
+    // The level isn't running: its weather and water are shown all the same.
+    final engine = _scope?.engine;
+    if (engine == null || _playing) return;
+    engine.context.outdoors3D?.showAtRest(engine.world, deltaTime);
+  }
 
   // Once the game's 3-D service is up: models read from the project's
   // files, and those with settings cooked if their file changed.
@@ -323,7 +343,7 @@ class BuiltInGraphics3DModule extends EditorModule {
   }
 
   @override
-  List<EditorMarker> get markers => [lightMarker];
+  List<EditorMarker> get markers => [lightMarker, LookContributions.volumes];
 
   /// A file changed on disk: a model's picture is drawn again, and what
   /// picking knew of it is read again once the game has it anew.
@@ -352,13 +372,32 @@ class BuiltInGraphics3DModule extends EditorModule {
   List<ViewportOverlay> get viewportOverlays => [
     LightReachOverlay(),
     CameraFrustumOverlay(),
+    Area3DOverlay(),
   ];
 
   @override
-  List<InspectorSection> get inspectorSections => Graphics3DInspectors.all(
-    (scope) =>
-        (path) => loadedModel(scope, path),
-  );
+  List<ViewportHandles> get viewportHandles => [
+    Light3DHandles(),
+    Area3DHandles(),
+  ];
+
+  @override
+  List<PrefabCategory> get prefabCategories => LookPrefabs.categories;
+
+  @override
+  List<PrefabDefinition> get sharedPrefabs => LookPrefabs.all;
+
+  @override
+  List<ComponentEditorExtras> get componentExtras => LookContributions.extras;
+
+  @override
+  List<InspectorSection> get inspectorSections => [
+    ...Graphics3DInspectors.all(
+      (scope) =>
+          (path) => loadedModel(scope, path),
+    ),
+    ...LookContributions.sections,
+  ];
 }
 
 /// A model's picture in the Assets dock: its render once ready, its icon
