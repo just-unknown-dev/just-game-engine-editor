@@ -170,13 +170,18 @@ void main() {
     };
     expect(stages, {
       'just_animator_editor': ItemStage.beta,
+      'just_crowd_kit': ItemStage.beta,
       'just_first_person_kit': ItemStage.beta,
       'just_input_editor': ItemStage.beta,
+      'just_lod_kit': ItemStage.beta,
+      'just_navigation_kit': ItemStage.beta,
       'just_platformer_kit': ItemStage.beta,
       'just_racing_kit': ItemStage.beta,
       'just_rig_editor': ItemStage.beta,
       'just_sprite_editor': ItemStage.beta,
+      'just_streaming_kit': ItemStage.beta,
       'just_third_person_kit': ItemStage.beta,
+      'just_traffic_kit': ItemStage.beta,
       'just_ui_editor': ItemStage.experimental,
       'just_world_builder_kit': ItemStage.beta,
     });
@@ -210,6 +215,6 @@ void main() {
       );
       checked.add(m.id);
     }
-    expect(checked, hasLength(10));
+    expect(checked, hasLength(15));
   });
 }
