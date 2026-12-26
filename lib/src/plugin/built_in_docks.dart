@@ -3,12 +3,12 @@ import 'package:just_debugger/just_debugger.dart';
 import 'package:just_signals/just_signals.dart';
 
 import 'just_game_editor_plugin.dart';
-import 'engine_debugger.dart';
 import 'package:just_editor_core/host.dart';
 import '../assets/assets_dock.dart';
 import '../docks/console_dock.dart';
-import '../docks/profiler/frame_capture.dart';
 import '../docks/profiler/profiler_dock.dart';
+import '../docks/profiler/profiler_link.dart';
+import '../docks/profiler/profiler_session.dart';
 import '../docks/detail_cards.dart';
 import '../timeline/timeline_dock.dart';
 import '../timeline/timeline_session.dart';
@@ -46,24 +46,25 @@ abstract final class BuiltInDocks {
         dispose: (history) => history.dispose(),
       );
 
-  /// The profiler's frames: one capture per editor, fed every frame by
-  /// [captureFrame] all the while — a spike is worth having even if the
-  /// Profiler was shut — and disposed with the editor's scope.
-  static FrameCapture frameCaptureOf(JustGameEditorPlugin plugin) =>
-      FrameCapture.of(plugin.scope);
+  /// What the Profiler looks at: one per editor, fed by [captureFrame] all
+  /// the while — a spike is worth having even if the Profiler was shut —
+  /// and disposed with the editor's scope.
+  static ProfilerSession profilerOf(JustGameEditorPlugin plugin) =>
+      plugin.scope.service(
+        () => ProfilerSession(here: LocalProfilerLink(plugin.engine)),
+        dispose: (session) => session.dispose(),
+      );
 
-  /// Gives [plugin]'s capture, once there is one, the frame just run: every
-  /// frame, not the debugger's few samples a second, which caught a single
-  /// spike about one time in fifteen. The plugin calls this each update.
+  /// Gives [plugin]'s Profiler, once there is one, the frames run since the
+  /// last time: every one, not the debugger's few samples a second, which
+  /// caught a single spike about one time in fifteen. The plugin calls this
+  /// each update.
   static void captureFrame(JustGameEditorPlugin plugin) {
-    final capture = FrameCapture.maybeOf(plugin.scope);
-    if (capture == null || capture.paused || !plugin.engine.isInitialized) {
+    final scope = plugin.scope;
+    if (scope.isDisposed || !scope.container.isRegistered<ProfilerSession>()) {
       return;
     }
-    capture.add(
-      plugin.engine.framePerformance(),
-      entities: plugin.debuggerController.snapshot.entityCount,
-    );
+    scope.get<ProfilerSession>().pull();
   }
 
   /// The errors and warnings logged in this session — not the earlier
@@ -96,7 +97,7 @@ abstract final class BuiltInDocks {
   /// The built-in docks for [plugin], made once: their closures hold state
   /// a dock should not lose between builds.
   static List<DockDefinition> forPlugin(JustGameEditorPlugin plugin) {
-    frameCaptureOf(plugin);
+    profilerOf(plugin);
     return _cache[plugin] ??= of(plugin);
   }
 
@@ -236,9 +237,10 @@ abstract final class BuiltInDocks {
         label: 'Profiler',
         icon: Icons.speed_rounded,
         order: 40,
+        defaultHeight: 380,
         keepAlive: true,
         tabBadge: (_) {
-          final spikes = frameCaptureOf(plugin).spikes;
+          final spikes = profilerOf(plugin).capture.spikes;
           return spikes > 0 && plugin.playController.isRunning
               ? DockBadge('$spikes', DockSeverity.warning)
               : null;
@@ -246,7 +248,7 @@ abstract final class BuiltInDocks {
         build: (context, dock) => ProfilerDock(
           scope: scope,
           dock: dock,
-          capture: frameCaptureOf(plugin),
+          session: profilerOf(plugin),
           // The runtime counters and history charts the panel had before.
           details: (context) => withSettings(
             (settings) =>

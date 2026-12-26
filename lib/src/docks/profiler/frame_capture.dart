@@ -1,41 +1,46 @@
-import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:just_debugger/just_debugger.dart';
-import 'package:just_editor_core/host.dart' show EditorScope;
+import 'package:just_game_engine/just_game_engine.dart';
 
-/// One frame, as the profiler keeps it.
-class FrameSample {
-  const FrameSample({
-    required this.frame,
-    required this.ms,
-    required this.fps,
-    required this.systems,
-    required this.entities,
-  });
+/// What of a frame the graph shows and the budget is held to.
+enum FrameMeasure {
+  /// Everything the engine did.
+  engine('Engine', 'All the engine did on the UI thread'),
 
-  final int frame;
+  /// The fixed steps alone.
+  steps('Steps', "The game's fixed steps: every system's update"),
 
-  /// Time the update took.
-  final double ms;
-  final int fps;
+  /// The drawing alone.
+  drawing('Drawing', 'Drawing the picture, on the UI thread'),
 
-  /// Milliseconds per system, this frame.
-  final Map<String, double> systems;
-  final int entities;
+  /// The whole UI thread, widgets included.
+  ui('UI thread', 'The whole UI thread: the engine, and every widget'),
 
-  Map<String, dynamic> toJson() => {
-    'frame': frame,
-    'ms': ms,
-    'fps': fps,
-    'entities': entities,
-    'systems': systems,
+  /// The raster thread.
+  raster('Raster thread', 'The raster thread; a GPU that is behind shows here');
+
+  const FrameMeasure(this.label, this.tooltip);
+
+  /// What it is called.
+  final String label;
+
+  /// What it is.
+  final String tooltip;
+
+  /// Its milliseconds in [frame], or null while Flutter hasn't said.
+  double? of(ProfileFrame frame) => switch (this) {
+    engine => frame.workMs,
+    steps => frame.updateMs,
+    drawing => frame.drawMs,
+    ui => frame.uiMs,
+    raster => frame.rasterMs,
   };
 }
 
-/// A system's cost over the captured window.
-class SystemStat {
-  const SystemStat({
+/// A piece of the work's cost over the captured window.
+class PieceStat {
+  const PieceStat({
     required this.name,
     required this.selected,
     required this.average,
@@ -50,44 +55,63 @@ class SystemStat {
   final double average;
   final double max;
 
-  /// Of all system time in the window, 0–1.
+  /// Of all the engine's work in the window, 0–1.
   final double share;
 }
 
 /// The last few hundred frames, held so they can be looked at: paused,
-/// scrubbed, and broken down by system.
+/// scrubbed, and taken apart; or a saved recording's.
 class FrameCapture extends ChangeNotifier {
   FrameCapture({this.capacity = 600});
 
-  /// The profiler's frames for the editor [scope]: one per editor, made
-  /// the first time it is asked for and disposed with the editor.
-  static FrameCapture of(EditorScope scope) =>
-      scope.service(FrameCapture.new, dispose: (capture) => capture.dispose());
-
-  /// [scope]'s capture once [of] has made one, else null — what feeding it
-  /// a frame asks, so that a capture nobody asked for is never made, and
-  /// none is fed once the editor is gone.
-  static FrameCapture? maybeOf(EditorScope scope) =>
-      !scope.isDisposed && scope.container.isRegistered<FrameCapture>()
-      ? scope.get<FrameCapture>()
-      : null;
-
   final int capacity;
-  final List<FrameSample> _samples = [];
+  final List<ProfileFrame> _samples = [];
 
   /// Frame time that counts as on budget: 16.7 ms is 60 fps.
   double budgetMs = 1000 / 60;
 
+  FrameMeasure _measure = FrameMeasure.engine;
+  String? _piece;
   bool _paused = false;
   int? _selected;
+  String? _recording;
 
-  List<FrameSample> get samples => _samples;
+  List<ProfileFrame> get samples => _samples;
+
+  /// What the graph shows, unless a [piece] is picked.
+  FrameMeasure get measure => _measure;
+
+  set measure(FrameMeasure value) {
+    _measure = value;
+    _piece = null;
+    notifyListeners();
+  }
+
+  /// The piece of work the graph shows by itself, or null for [measure].
+  String? get piece => _piece;
+
+  set piece(String? value) {
+    if (_piece == value) return;
+    _piece = value;
+    notifyListeners();
+  }
+
+  /// The name of the saved recording being looked at, or null for a running
+  /// game's frames.
+  String? get recording => _recording;
+
   bool get paused => _paused;
 
   set paused(bool value) {
     if (_paused == value) return;
     _paused = value;
-    if (!value) _selected = null;
+    if (!value) {
+      _selected = null;
+      if (_recording != null) {
+        _recording = null;
+        _samples.clear();
+      }
+    }
     notifyListeners();
   }
 
@@ -95,7 +119,7 @@ class FrameCapture extends ChangeNotifier {
   /// newest.
   int? get selectedIndex => _selected;
 
-  FrameSample? get selected => _samples.isEmpty
+  ProfileFrame? get selected => _samples.isEmpty
       ? null
       : _samples[(_selected ?? _samples.length - 1).clamp(
           0,
@@ -110,60 +134,94 @@ class FrameCapture extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Takes a frame from the debugger. Ignored while paused, and when the
-  /// frame has not advanced (the game is frozen, in the editor).
-  void add(PerformanceDebuggerSnapshot performance, {int entities = 0}) {
-    if (_paused) return;
-    if (_samples.isNotEmpty && _samples.last.frame == performance.frameNumber) {
-      return;
+  /// The number to ask the next frames from: the newest's, or an earlier
+  /// one's whose thread times weren't known yet.
+  int get wanted {
+    if (_samples.isEmpty) return 0;
+    // They come within a tenth of a second, in order: those after the last
+    // that is known are still to come.
+    var from = _samples.last.number + 1;
+    for (final frame in _samples.reversed.take(24)) {
+      if (frame.rasterMs != null) break;
+      from = frame.number;
     }
-    _samples.add(
-      FrameSample(
-        frame: performance.frameNumber,
-        ms: performance.lastUpdateMs,
-        fps: performance.currentFps,
-        systems: Map.unmodifiable(performance.systemTimesMs),
-        entities: entities,
-      ),
-    );
+    return from;
+  }
+
+  /// Takes [frames], in place of those with the same numbers. Ignored while
+  /// paused; and a frame the game stood still in is no frame of it.
+  void add(Iterable<ProfileFrame> frames) {
+    if (_paused) return;
+    var changed = false;
+    for (final frame in frames) {
+      if (frame.isPaused) continue;
+      while (_samples.isNotEmpty && _samples.last.number >= frame.number) {
+        _samples.removeLast();
+      }
+      _samples.add(frame);
+      changed = true;
+    }
+    if (!changed) return;
     if (_samples.length > capacity) {
       _samples.removeRange(0, _samples.length - capacity);
     }
     notifyListeners();
   }
 
-  void clear() {
-    _samples.clear();
+  /// Shows a saved [capture]'s frames, held still.
+  void show(ProfileCapture capture) {
+    _samples
+      ..clear()
+      ..addAll(capture.frames);
+    _recording = capture.name;
+    _paused = true;
     _selected = null;
     notifyListeners();
   }
 
-  /// Frames over [budgetMs].
-  int get spikes => _samples.where((s) => s.ms > budgetMs).length;
+  void clear() {
+    _samples.clear();
+    _selected = null;
+    _recording = null;
+    notifyListeners();
+  }
 
-  double get averageMs => _samples.isEmpty
-      ? 0
-      : _samples.fold(0.0, (a, s) => a + s.ms) / _samples.length;
+  /// What the graph shows of [frame]; null while it isn't known.
+  double? valueOf(ProfileFrame frame) {
+    final piece = _piece;
+    return piece == null
+        ? _measure.of(frame)
+        : frame.parts[piece] ?? frame.msOf(piece);
+  }
 
-  double get worstMs =>
-      _samples.fold(0.0, (worst, s) => s.ms > worst ? s.ms : worst);
+  /// Frames over [budgetMs], of what is shown.
+  int get spikes => _samples.where((s) => (valueOf(s) ?? 0) > budgetMs).length;
 
-  /// Every system seen in the window, costliest on average first.
-  List<SystemStat> get systemStats {
+  /// The spread of what is shown, or null while there is nothing.
+  ProfileStat? get stat =>
+      ProfileStat.of([for (final s in _samples) ?valueOf(s)]);
+
+  double get averageMs => stat?.average ?? 0;
+
+  double get worstMs => stat?.worst ?? 0;
+
+  /// Every piece seen in the window, costliest on average first.
+  List<PieceStat> get pieceStats {
     final totals = <String, double>{};
     final maxes = <String, double>{};
+    var all = 0.0;
     for (final s in _samples) {
-      for (final e in s.systems.entries) {
+      all += s.workMs;
+      for (final e in s.parts.entries) {
         totals[e.key] = (totals[e.key] ?? 0) + e.value;
         if (e.value > (maxes[e.key] ?? 0)) maxes[e.key] = e.value;
       }
     }
-    final all = totals.values.fold(0.0, (a, b) => a + b);
-    final now = selected?.systems ?? const <String, double>{};
-    final n = _samples.isEmpty ? 1 : _samples.length;
+    final now = selected?.parts ?? const <String, double>{};
+    final n = math.max(_samples.length, 1);
     return [
       for (final name in totals.keys)
-        SystemStat(
+        PieceStat(
           name: name,
           selected: now[name] ?? 0,
           average: totals[name]! / n,
@@ -173,8 +231,9 @@ class FrameCapture extends ChangeNotifier {
     ]..sort((a, b) => b.average.compareTo(a.average));
   }
 
-  String toJsonText() => const JsonEncoder.withIndent(' ').convert({
-    'budgetMs': budgetMs,
-    'frames': [for (final s in _samples) s.toJson()],
-  });
+  /// The frames as a recording called [name].
+  ProfileCapture toRecording(
+    String name, {
+    Map<String, String> about = const {},
+  }) => ProfileCapture(name: name, frames: List.of(_samples), about: about);
 }

@@ -3,44 +3,50 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:just_debugger/just_debugger.dart';
-
 import 'package:just_editor_core/host.dart';
-import 'package:just_editor_core/io.dart';
-import '../dock_widgets.dart';
-import 'frame_capture.dart';
+import 'package:just_game_engine/just_game_engine.dart';
 
-/// A stable colour for a system's name, so it is the same in the bar, the
-/// table, and the next frame.
-Color systemColor(String name) {
-  const palette = [
-    Color(0xFF7DE6B1),
-    Color(0xFF7DD8E0),
-    Color(0xFFFFC86B),
-    Color(0xFFD9A7FF),
-    Color(0xFFF5746F),
-    Color(0xFF6FA8F5),
-    Color(0xFFE6C36B),
-    Color(0xFF9BE37D),
-  ];
-  return palette[name.hashCode.abs() % palette.length];
+import '../dock_widgets.dart';
+import 'compare_page.dart';
+import 'flame_view.dart';
+import 'frame_capture.dart';
+import 'gpu_page.dart';
+import 'memory_page.dart';
+import 'profiler_look.dart';
+import 'profiler_session.dart';
+
+/// The Profiler's pages.
+enum ProfilerPage {
+  systems('Systems', Icons.view_list_rounded, 'What each system costs'),
+  flame('Flame', Icons.local_fire_department_rounded, 'One frame, in time'),
+  memory('Memory', Icons.memory_rounded, 'What is held, thing by thing'),
+  gpu('GPU', Icons.tune_rounded, 'What each part of the picture costs'),
+  compare('Compare', Icons.compare_arrows_rounded, 'With a recording'),
+  details('Details', Icons.insights_rounded, "The engine's own counters");
+
+  const ProfilerPage(this.label, this.icon, this.tooltip);
+
+  final String label;
+  final IconData icon;
+  final String tooltip;
 }
 
-/// The Profiler: frame time over the last few hundred frames, and what each
-/// system cost in the frame being looked at.
+/// The Profiler: the frames of this editor's game, or of one running on a
+/// device, and what they cost, down to a piece of one frame.
 class ProfilerDock extends StatefulWidget {
   const ProfilerDock({
     super.key,
     required this.scope,
     required this.dock,
-    required this.capture,
+    required this.session,
     this.details,
   });
 
   final EditorScope scope;
   final DockContext dock;
 
-  /// Owned by whoever made the dock, so a capture outlives a tab switch.
-  final FrameCapture capture;
+  /// The editor's, so what was captured outlives a tab switch.
+  final ProfilerSession session;
 
   /// The runtime and history pages, shown under "Details".
   final WidgetBuilder? details;
@@ -50,8 +56,9 @@ class ProfilerDock extends StatefulWidget {
 }
 
 class _ProfilerDockState extends State<ProfilerDock> {
-  FrameCapture get _capture => widget.capture;
-  bool _showDetails = false;
+  ProfilerSession get _session => widget.session;
+  FrameCapture get _capture => _session.capture;
+  ProfilerPage _page = ProfilerPage.systems;
 
   /// A new frame arrives every frame: the dock is drawn again a few times
   /// a second for them, not sixty.
@@ -61,17 +68,25 @@ class _ProfilerDockState extends State<ProfilerDock> {
   void initState() {
     super.initState();
     _capture.addListener(_changed);
+    _session.addListener(_now);
     // One picked here stays; otherwise the settings' target rate.
     _capture.budgetMs =
         widget.dock.memory?.read<double>('budgetMs') ??
         widget.scope.prefs.settings.value.frameBudgetMs;
+    final page = widget.dock.memory?.read<String>('page');
+    _page = ProfilerPage.values.asNameMap()[page] ?? ProfilerPage.systems;
   }
 
   @override
   void dispose() {
     _capture.removeListener(_changed);
+    _session.removeListener(_now);
     _redraw?.cancel();
     super.dispose();
+  }
+
+  void _now() {
+    if (mounted) setState(() {});
   }
 
   void _changed() {
@@ -94,168 +109,332 @@ class _ProfilerDockState extends State<ProfilerDock> {
     widget.dock.memory?.write('budgetMs', ms);
   }
 
-  Future<void> _export() async {
-    final stamp = DateTime.now().millisecondsSinceEpoch;
-    final path = '.editor_logs/profile_$stamp.json';
+  void _open(ProfilerPage page) {
+    setState(() => _page = page);
+    widget.dock.memory?.write('page', page.name);
+    if (page == ProfilerPage.memory && _session.memory == null) {
+      unawaited(_session.readMemory());
+    }
+  }
+
+  void _log(String text, {bool failed = false}) => widget.scope.log.log(
+    text,
+    source: 'profiler',
+    level: failed ? DebuggerLogLevel.error : DebuggerLogLevel.info,
+  );
+
+  Future<void> _save() async {
+    // Held still, so what is saved is what was looked at.
+    _capture.paused = true;
+    final scene = widget.scope.sceneState.activeScene.value?.name;
+    final now = TimeOfDay.now();
+    String two(int n) => '$n'.padLeft(2, '0');
+    final name = await showEditorPrompt(
+      context,
+      title: 'Save the recording',
+      initial: '${scene ?? 'game'} ${two(now.hour)}.${two(now.minute)}',
+      hint: 'Before the new lamps',
+      actionLabel: 'Save',
+      validate: _session.problemWithName,
+    );
+    if (name == null) return;
     try {
-      final file = File('${Directory.current.path}/$path');
-      await file.parent.create(recursive: true);
-      await file.writeAsString(_capture.toJsonText());
-      widget.scope.log.log(
-        'Exported ${_capture.samples.length} frames to $path',
-        source: 'profiler',
+      await _session.save(
+        name,
+        about: {if (!_session.link.isElsewhere) 'Level': ?scene},
       );
-    } catch (e) {
-      widget.scope.log.log(
-        'Could not export the capture: $e',
-        source: 'profiler',
-        level: DebuggerLogLevel.error,
-      );
+      _log('Saved ${_capture.samples.length} frames as "$name"');
+    } on Object catch (error) {
+      _log('Could not save the recording: $error', failed: true);
+    }
+  }
+
+  Future<void> _openRecording(BuildContext button) async {
+    final saved = await _session.saved();
+    if (!button.mounted) return;
+    final picked = await showEditorMenuBelow<SavedRecording>(button, [
+      editorMenuHeading('Recordings'),
+      if (saved.isEmpty)
+        const PopupMenuItem(
+          enabled: false,
+          height: 30,
+          child: EditorLook(
+            child: Text('None saved yet', style: TextStyle(fontSize: 11)),
+          ),
+        ),
+      for (final one in saved.take(20)) editorMenuItem(one, one.name),
+    ]);
+    if (picked == null) return;
+    final recording = await _session.read(picked);
+    if (recording != null) _capture.show(recording);
+  }
+
+  Future<void> _pickGame(BuildContext button) async {
+    final running = _session.runningGame;
+    final elsewhere = _session.link.isElsewhere;
+    final picked = await showEditorMenuBelow<_Game>(button, [
+      editorMenuItem(
+        _Game.here,
+        'The game in this editor',
+        icon: elsewhere ? null : Icons.check_rounded,
+        iconSlot: true,
+      ),
+      if (running != null)
+        editorMenuItem(
+          _Game.running,
+          'The one `just game run` started',
+          iconSlot: true,
+        ),
+      editorMenuItem(_Game.address, 'One at an address…', iconSlot: true),
+    ]);
+    if (picked == null || !mounted) return;
+    switch (picked) {
+      case _Game.here:
+        await _session.disconnect();
+      case _Game.running:
+        await _session.connect(running!);
+      case _Game.address:
+        final address = await showEditorPrompt(
+          context,
+          title: 'Profile a running game',
+          hint: 'http://127.0.0.1:50300/…',
+          actionLabel: 'Connect',
+        );
+        if (address != null) await _session.connect(address);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final samples = _capture.samples;
-    final selected = _capture.selected;
+    final problem = _session.problem;
+    final recording = _capture.recording;
     return Column(
       children: [
-        EditorToolbar(
-          children: [
-            EditorIconButton(
-              icon: _capture.paused
-                  ? Icons.play_arrow_rounded
-                  : Icons.pause_rounded,
-              tooltip: _capture.paused
-                  ? 'Resume capturing'
-                  : 'Pause, to look at a frame',
-              isActive: _capture.paused,
-              color: EditorTheme.warning,
-              onTap: () => _capture.paused = !_capture.paused,
-            ),
-            EditorIconButton(
-              icon: Icons.delete_outline_rounded,
-              tooltip: 'Clear the capture',
-              onTap: samples.isEmpty ? null : _capture.clear,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'Budget',
-              style: TextStyle(color: EditorTheme.textMuted, fontSize: 10),
-            ),
-            for (final fps in {
-              widget.scope.prefs.settings.value.targetFps.round(),
-              60,
-              30,
-            }.toList()..sort((a, b) => b.compareTo(a)))
-              EditorChip(
-                label: '$fps fps',
-                selected: (_capture.budgetMs - 1000 / fps).abs() < 0.01,
-                onTap: () => _setBudget(1000 / fps),
-              ),
-            const SizedBox(width: 10),
-            _Stat('avg', '${_capture.averageMs.toStringAsFixed(2)} ms'),
-            _Stat('worst', '${_capture.worstMs.toStringAsFixed(2)} ms'),
-            _Stat(
-              'over budget',
-              '${_capture.spikes}',
-              color: _capture.spikes > 0 ? EditorTheme.error : null,
-            ),
-            _Stat('frames', '${samples.length}'),
-            const Spacer(),
-            if (widget.details != null)
-              EditorChip(
-                label: 'Details',
-                icon: Icons.insights_rounded,
-                selected: _showDetails,
-                onTap: () => setState(() => _showDetails = !_showDetails),
-              ),
-            EditorIconButton(
-              icon: Icons.save_alt_rounded,
-              tooltip: 'Export the capture to .editor_logs/',
-              onTap: samples.isEmpty ? null : _export,
-            ),
-          ],
+        _toolbar(),
+        if (problem != null) _Notice(problem, color: EditorTheme.warning),
+        if (recording != null && _page != ProfilerPage.memory)
+          _Notice(
+            'Looking at the recording "$recording".',
+            color: EditorTheme.info,
+            action: 'Back to the game',
+            onAction: () => _capture.paused = false,
+          ),
+        Expanded(
+          child: switch (_page) {
+            ProfilerPage.systems || ProfilerPage.flame => _frames(),
+            ProfilerPage.memory => MemoryPage(session: _session),
+            ProfilerPage.gpu => GpuPage(session: _session),
+            ProfilerPage.compare => ComparePage(session: _session),
+            ProfilerPage.details =>
+              widget.details?.call(context) ?? const SizedBox.shrink(),
+          },
         ),
-        if (_showDetails && widget.details != null)
-          Expanded(child: widget.details!(context))
-        else if (samples.isEmpty)
-          const Expanded(
-            child: EditorEmptyState(
-              icon: Icons.speed_rounded,
-              title: 'No frames yet',
-              hint:
-                  'Frames are captured while the game runs. Press Play, then '
-                  'pause here and click a frame to see what it cost.',
-            ),
-          )
-        else ...[
-          SizedBox(
-            height: 92,
-            child: LayoutBuilder(
-              builder: (context, box) => GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (d) => _pick(d.localPosition.dx, box.maxWidth),
-                onHorizontalDragUpdate: (d) =>
-                    _pick(d.localPosition.dx, box.maxWidth),
-                child: CustomPaint(
-                  size: Size(box.maxWidth, 92),
-                  painter: _FrameGraphPainter(
-                    samples: List.of(samples),
-                    budgetMs: _capture.budgetMs,
-                    selected: _capture.selectedIndex,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (selected != null) _breakdown(selected),
-          Expanded(
-            child: DockTable<SystemStat>(
-              rows: _capture.systemStats,
-              columns: [
-                DockColumn(
-                  label: 'System',
-                  flex: 3,
-                  text: (s) => s.name,
-                  color: (s) => systemColor(s.name),
-                ),
-                DockColumn(
-                  label: _capture.selectedIndex == null
-                      ? 'Last ms'
-                      : 'Frame ms',
-                  numeric: true,
-                  text: (s) => s.selected.toStringAsFixed(3),
-                  sortKey: (s) => s.selected,
-                ),
-                DockColumn(
-                  label: 'Avg ms',
-                  numeric: true,
-                  text: (s) => s.average.toStringAsFixed(3),
-                  sortKey: (s) => s.average,
-                ),
-                DockColumn(
-                  label: 'Max ms',
-                  numeric: true,
-                  text: (s) => s.max.toStringAsFixed(3),
-                  sortKey: (s) => s.max,
-                  color: (s) => s.max > _capture.budgetMs / 2
-                      ? EditorTheme.warning
-                      : null,
-                ),
-                DockColumn(
-                  label: 'Share',
-                  numeric: true,
-                  text: (s) => '${(s.share * 100).toStringAsFixed(1)}%',
-                  sortKey: (s) => s.share,
-                ),
-              ],
-            ),
-          ),
-        ],
       ],
     );
   }
+
+  Widget _toolbar() {
+    final samples = _capture.samples;
+    return EditorToolbar(
+      children: [
+        EditorIconButton(
+          icon: _capture.paused
+              ? Icons.play_arrow_rounded
+              : Icons.pause_rounded,
+          tooltip: _capture.paused
+              ? 'Resume capturing'
+              : 'Pause, to look at a frame',
+          isActive: _capture.paused,
+          color: EditorTheme.warning,
+          onTap: () => _capture.paused = !_capture.paused,
+        ),
+        EditorIconButton(
+          icon: Icons.delete_outline_rounded,
+          tooltip: 'Clear the capture',
+          onTap: samples.isEmpty ? null : _session.clear,
+        ),
+        const SizedBox(width: 2),
+        Builder(
+          builder: (button) => EditorChip(
+            label: _session.isConnecting ? 'Connecting…' : _session.link.name,
+            icon: _session.link.isElsewhere
+                ? Icons.phonelink_rounded
+                : Icons.desktop_windows_rounded,
+            tooltip:
+                "Whose frames: this editor's game, or one running "
+                'elsewhere',
+            selected: _session.link.isElsewhere,
+            onTap: () => unawaited(_pickGame(button)),
+          ),
+        ),
+        const SizedBox(width: 12),
+        for (final page in ProfilerPage.values)
+          if (page != ProfilerPage.details || widget.details != null)
+            EditorChip(
+              label: page.label,
+              icon: page.icon,
+              tooltip: page.tooltip,
+              selected: _page == page,
+              onTap: () => _open(page),
+            ),
+        const Spacer(),
+        const SizedBox(width: 8),
+        Builder(
+          builder: (button) => EditorIconButton(
+            icon: Icons.folder_open_rounded,
+            tooltip: 'Open a saved recording',
+            onTap: () => unawaited(_openRecording(button)),
+          ),
+        ),
+        EditorIconButton(
+          icon: Icons.save_alt_rounded,
+          tooltip: 'Save the recording',
+          onTap: samples.isEmpty || _capture.recording != null ? null : _save,
+        ),
+      ],
+    );
+  }
+
+  Widget _frames() {
+    final samples = _capture.samples;
+    final selected = _capture.selected;
+    if (selected == null) {
+      return EditorEmptyState(
+        icon: Icons.speed_rounded,
+        title: 'No frames yet',
+        hint: _session.link.isElsewhere
+            ? 'Frames come while the game there runs and is not paused.'
+            : 'Frames are captured while the game runs. Press Play, then '
+                  'pause here and click a frame to see what it cost.',
+      );
+    }
+    return Column(
+      children: [
+        _measures(),
+        SizedBox(
+          height: 80,
+          child: LayoutBuilder(
+            builder: (context, box) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (d) => _pick(d.localPosition.dx, box.maxWidth),
+              onHorizontalDragUpdate: (d) =>
+                  _pick(d.localPosition.dx, box.maxWidth),
+              child: CustomPaint(
+                key: const ValueKey('frame-graph'),
+                size: Size(box.maxWidth, 80),
+                painter: _FrameGraphPainter(
+                  values: [for (final s in samples) _capture.valueOf(s)],
+                  last: samples.last.number,
+                  budgetMs: _capture.budgetMs,
+                  selected: _capture.selectedIndex,
+                ),
+              ),
+            ),
+          ),
+        ),
+        _breakdown(selected),
+        Expanded(
+          child: _page == ProfilerPage.flame
+              ? FlameView(frame: selected, capture: _capture)
+              : _table(),
+        ),
+      ],
+    );
+  }
+
+  /// What the graph shows, what it is held to, and its figures.
+  Widget _measures() {
+    final piece = _capture.piece;
+    final stat = _capture.stat;
+    final spikes = _capture.spikes;
+    String ms(double? value) => value == null ? '–' : milliseconds(value);
+    return EditorToolbar(
+      children: [
+        for (final measure in FrameMeasure.values)
+          EditorChip(
+            label: measure.label,
+            tooltip: measure.tooltip,
+            selected: piece == null && _capture.measure == measure,
+            onTap: () => _capture.measure = measure,
+          ),
+        if (piece != null)
+          EditorChip(
+            label: piece,
+            icon: Icons.close_rounded,
+            color: pieceColor(piece),
+            tooltip: 'Only this piece; press for all of it again',
+            selected: true,
+            onTap: () => _capture.piece = null,
+          ),
+        const SizedBox(width: 12),
+        Text(
+          'Budget',
+          style: TextStyle(color: EditorTheme.textMuted, fontSize: 10),
+        ),
+        for (final fps in {
+          widget.scope.prefs.settings.value.targetFps.round(),
+          60,
+          30,
+        }.toList()..sort((a, b) => b.compareTo(a)))
+          EditorChip(
+            label: '$fps fps',
+            selected: (_capture.budgetMs - 1000 / fps).abs() < 0.01,
+            onTap: () => _setBudget(1000 / fps),
+          ),
+        const Spacer(),
+        const SizedBox(width: 12),
+        ProfilerFigure('avg', ms(stat?.average)),
+        ProfilerFigure('95%', ms(stat?.p95)),
+        ProfilerFigure('worst', ms(stat?.worst)),
+        ProfilerFigure(
+          'over budget',
+          '$spikes',
+          color: spikes > 0 ? EditorTheme.error : null,
+        ),
+        ProfilerFigure('frames', '${_capture.samples.length}'),
+      ],
+    );
+  }
+
+  Widget _table() => DockTable<PieceStat>(
+    rows: _capture.pieceStats,
+    isSelected: (s) => s.name == _capture.piece,
+    onTap: (s) => _capture.piece = s.name == _capture.piece ? null : s.name,
+    columns: [
+      DockColumn(
+        label: 'System',
+        flex: 3,
+        text: (s) => s.name,
+        color: (s) => pieceColor(s.name),
+      ),
+      DockColumn(
+        label: _capture.selectedIndex == null ? 'Last ms' : 'Frame ms',
+        numeric: true,
+        text: (s) => s.selected.toStringAsFixed(3),
+        sortKey: (s) => s.selected,
+      ),
+      DockColumn(
+        label: 'Avg ms',
+        numeric: true,
+        text: (s) => s.average.toStringAsFixed(3),
+        sortKey: (s) => s.average,
+      ),
+      DockColumn(
+        label: 'Max ms',
+        numeric: true,
+        text: (s) => s.max.toStringAsFixed(3),
+        sortKey: (s) => s.max,
+        color: (s) =>
+            s.max > _capture.budgetMs / 2 ? EditorTheme.warning : null,
+      ),
+      DockColumn(
+        label: 'Share',
+        numeric: true,
+        text: (s) => '${(s.share * 100).toStringAsFixed(1)}%',
+        sortKey: (s) => s.share,
+      ),
+    ],
+  );
 
   void _pick(double x, double width) {
     final n = _capture.samples.length;
@@ -266,22 +445,30 @@ class _ProfilerDockState extends State<ProfilerDock> {
     _capture.select(n - 1 - fromRight);
   }
 
-  /// The selected frame as one bar, a segment per system.
-  Widget _breakdown(FrameSample frame) {
-    final systems = frame.systems.entries.toList()
+  /// The selected frame as one bar, a segment per piece.
+  Widget _breakdown(ProfileFrame frame) {
+    final parts = frame.parts.entries.where((e) => e.value > 0).toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final total = systems.fold(0.0, (a, e) => a + e.value);
+    final total = parts.fold(0.0, (a, e) => a + e.value);
+    final said = [
+      'Frame ${frame.number}',
+      milliseconds(frame.workMs),
+      if (frame.uiMs case final ui?) 'UI ${milliseconds(ui)}',
+      if (frame.rasterMs case final raster?) 'raster ${milliseconds(raster)}',
+      for (final MapEntry(:key, :value) in frame.counters.entries.take(3))
+        '$value ${key.toLowerCase()}',
+    ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+      padding: const EdgeInsets.fromLTRB(8, 3, 8, 5),
       child: Row(
         children: [
-          SizedBox(
-            width: 150,
+          Expanded(
+            flex: 2,
             child: Text(
-              'Frame ${frame.frame} · ${frame.ms.toStringAsFixed(2)} ms · '
-              '${frame.entities} ent',
+              said,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: frame.ms > _capture.budgetMs
+                color: frame.workMs > _capture.budgetMs
                     ? EditorTheme.error
                     : EditorTheme.textSecondary,
                 fontSize: 10,
@@ -289,7 +476,9 @@ class _ProfilerDockState extends State<ProfilerDock> {
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
+            flex: 3,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(3),
               child: SizedBox(
@@ -297,20 +486,19 @@ class _ProfilerDockState extends State<ProfilerDock> {
                 child: total <= 0
                     ? ColoredBox(color: EditorTheme.surfaceDarker)
                     : Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final e in systems)
-                            if (e.value > 0)
-                              Expanded(
-                                flex: math.max(
-                                  1,
-                                  (e.value / total * 1000).round(),
-                                ),
-                                child: Tooltip(
-                                  message:
-                                      '${e.key}: ${e.value.toStringAsFixed(3)} ms',
-                                  child: ColoredBox(color: systemColor(e.key)),
-                                ),
+                          for (final e in parts)
+                            Expanded(
+                              flex: math.max(
+                                1,
+                                (e.value / total * 1000).round(),
                               ),
+                              child: Tooltip(
+                                message: '${e.key}: ${milliseconds(e.value)}',
+                                child: ColoredBox(color: pieceColor(e.key)),
+                              ),
+                            ),
                         ],
                       ),
               ),
@@ -322,36 +510,35 @@ class _ProfilerDockState extends State<ProfilerDock> {
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value, {this.color});
+/// Which game to look at.
+enum _Game { here, running, address }
 
-  final String label;
-  final String value;
-  final Color? color;
+/// A line over the page: what went wrong, or what is shown.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text, {required this.color, this.action, this.onAction});
+
+  final String text;
+  final Color color;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 10),
-    child: Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$label ',
-            style: TextStyle(color: EditorTheme.textMuted),
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    color: color.withValues(alpha: 0.12),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(text, style: TextStyle(color: color, fontSize: 11)),
+        ),
+        if (action != null)
+          EditorButton(
+            label: action!,
+            kind: EditorButtonKind.ghost,
+            onPressed: onAction,
           ),
-          TextSpan(
-            text: value,
-            style: TextStyle(
-              color: color ?? EditorTheme.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-      style: const TextStyle(
-        fontSize: 10,
-        fontFeatures: [FontFeature.tabularFigures()],
-      ),
+      ],
     ),
   );
 }
@@ -359,12 +546,17 @@ class _Stat extends StatelessWidget {
 /// A bar per frame, newest at the right; the budget as a line across.
 class _FrameGraphPainter extends CustomPainter {
   _FrameGraphPainter({
-    required this.samples,
+    required this.values,
+    required this.last,
     required this.budgetMs,
     required this.selected,
   });
 
-  final List<FrameSample> samples;
+  /// Milliseconds a frame; null where they aren't known yet.
+  final List<double?> values;
+
+  /// The newest frame's number.
+  final int last;
   final double budgetMs;
   final int? selected;
 
@@ -377,26 +569,35 @@ class _FrameGraphPainter extends CustomPainter {
       Offset.zero & size,
       Paint()..color = EditorTheme.surfaceDarker,
     );
-    if (samples.isEmpty) return;
-    final worst = samples.fold(0.0, (w, s) => math.max(w, s.ms));
-    // Room above the budget line, so a frame on budget does not touch the top.
-    final top = math.max(worst, budgetMs * 2);
-    final slot = size.width / math.max(samples.length, minSlots);
+    if (values.isEmpty) return;
+    final worst = values.fold(0.0, (w, v) => math.max(w, v ?? 0));
+    // Room above the budget line, so a frame on budget does not touch the
+    // top; a piece far below it fills the graph all the same.
+    final top = worst < budgetMs / 4
+        ? math.max(worst * 1.25, 0.01)
+        : math.max(worst, budgetMs * 2);
+    final slot = size.width / math.max(values.length, minSlots);
     double y(double ms) =>
         size.height - (ms / top).clamp(0.0, 1.0) * (size.height - 4);
 
-    for (var i = 0; i < samples.length; i++) {
-      final s = samples[i];
-      final x = size.width - (samples.length - i) * slot;
-      final over = s.ms > budgetMs;
+    for (var i = 0; i < values.length; i++) {
+      final x = size.width - (values.length - i) * slot;
+      final ms = values[i];
+      if (i == selected) {
+        canvas.drawRect(
+          Rect.fromLTRB(x, 0, x + math.max(1, slot - 0.5), size.height),
+          Paint()..color = EditorTheme.textPrimary.withValues(alpha: 0.18),
+        );
+      }
+      if (ms == null) continue;
       canvas.drawRect(
-        Rect.fromLTRB(x, y(s.ms), x + math.max(1, slot - 0.5), size.height),
+        Rect.fromLTRB(x, y(ms), x + math.max(1, slot - 0.5), size.height),
         Paint()
           ..color = i == selected
               ? EditorTheme.textPrimary
-              : over
+              : ms > budgetMs
               ? EditorTheme.error
-              : s.ms > budgetMs * 0.75
+              : ms > budgetMs * 0.75
               ? EditorTheme.warning
               : EditorTheme.success.withValues(alpha: 0.8),
       );
@@ -405,28 +606,24 @@ class _FrameGraphPainter extends CustomPainter {
     final line = Paint()
       ..color = EditorTheme.textPrimary.withValues(alpha: 0.35)
       ..strokeWidth = 1;
-    for (final ms in [budgetMs, budgetMs * 2]) {
+    for (final ms in top < budgetMs ? [top / 1.25] : [budgetMs, budgetMs * 2]) {
       if (ms > top) continue;
       canvas.drawLine(Offset(0, y(ms)), Offset(size.width, y(ms)), line);
       final label = TextPainter(
         text: TextSpan(
-          text: '${ms.toStringAsFixed(1)} ms',
+          text: '${ms.toStringAsFixed(ms < 1 ? 2 : 1)} ms',
           style: TextStyle(color: EditorTheme.textMuted, fontSize: 9),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
       label
-        ..paint(canvas, Offset(4, y(ms) - label.height - 1))
+        ..paint(canvas, Offset(4, math.max(0, y(ms) - label.height - 1)))
         ..dispose();
     }
   }
 
+  // Flutter's times come late to frames already here: drawn again each
+  // time, which is ten times a second at most.
   @override
-  bool shouldRepaint(_FrameGraphPainter old) =>
-      old.samples.length != samples.length ||
-      old.selected != selected ||
-      old.budgetMs != budgetMs ||
-      (samples.isNotEmpty &&
-          old.samples.isNotEmpty &&
-          old.samples.last.frame != samples.last.frame);
+  bool shouldRepaint(_FrameGraphPainter old) => true;
 }

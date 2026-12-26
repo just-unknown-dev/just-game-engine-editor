@@ -4,6 +4,12 @@
 
 ### Added
 
+- **A Profiler that says what a frame's time goes on**, with the next just_game_engine:
+  - **Systems** lists every system and piece of the drawing with its last, average and longest time, and its share. **Flame** shows one frame piece within piece, zoomed with the wheel. A graph of the last frames marks those over the 60 or 30 fps budget; a press on one shows it.
+  - **Memory** lists the models, textures, materials and sounds held, the largest first, by pool or by name.
+  - **GPU** measures what the picture's parts (shadows, lamps, sky, water, each effect) cost, by drawing it without each in turn, and says how far off the figures may be.
+  - Recordings are saved, opened again and compared: **Compare** lists what became slower or quicker, the largest change first.
+  - **A game running elsewhere** is shown the same way: a debug or profile build on this computer or on a phone. The one started with `just game run` is found by itself; any other by the address `flutter run` prints.
 - **The look of a 3-D level**, with the next just_game_engine:
   - The Add menu has **Lights** (sun, point, spot, picture volume) and **Outdoors** (sky, time of day, weather, sea, lake, grass).
   - A Time of day's hour is dragged along a strip of its day, with sunrise, noon, sunset and midnight to press. The weather is chosen by its picture. A light's colour has the colours of real lamps and skies. A post-process volume has looks to start from: warm film, cold, vivid, bleak, noir, old photo, dream.

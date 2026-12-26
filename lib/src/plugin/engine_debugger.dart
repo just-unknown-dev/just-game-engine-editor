@@ -110,17 +110,6 @@ extension EngineDebugger on Engine {
       category: 'runtime',
     );
   }
-
-  /// This frame's performance, as the debugger's poll reads it — for
-  /// whatever keeps every frame (the Profiler), not a sample of them.
-  PerformanceDebuggerSnapshot framePerformance() {
-    final reads = _DebuggerReads(this);
-    return PerformanceDebuggerSnapshot.fromStats(<String, dynamic>{
-      ...reads.performanceStats,
-      'currentFPS': isInitialized ? gameLoop.currentFPS : 0,
-      'systemTimesMs': reads.systemTimes(),
-    });
-  }
 }
 
 /// What one refresh of the debugger reads from [engine], each read once.
