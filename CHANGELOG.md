@@ -6,6 +6,8 @@
 
 - **Casts shadows** on a point or spot light, in the inspector (`Light3DComponent.castShadows`, with the next just_game_engine).
 - **Glow at night** on a 3-D material: a lit window or a street lamp glows only when the scene's time of day is dark (`Material3DFile.glowsAtNight`, with the next just_game_engine_formats).
+- `package:just_game_engine_editor/cook.dart` (`ReleaseCook`): cooks a game's models and material maps for a platform. `just game cook` runs it.
+- **Textures** in a model's import settings: Auto (plain while you work, packed for each platform by `just game cook`), None, ETC2 or BC7. ETC2 and ASTC were listed before and did nothing.
 - Time of day, weather, water, grass and sway (`TimeOfDayComponent`, `WeatherComponent`, `Water3DComponent`, `Grass3DComponent`, `Sway3DComponent`) can be added and set in the inspector, with the next just_game_engine.
 
 ## 0.2.1

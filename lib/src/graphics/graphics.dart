@@ -12,3 +12,4 @@ export 'graphics_3d/model_expansion.dart';
 export 'graphics_3d/model_ray_test.dart';
 export 'graphics_3d/model_thumbnails.dart';
 export 'graphics_3d/model_workspace.dart';
+export 'graphics_3d/release_cook.dart';

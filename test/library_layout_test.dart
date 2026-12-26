@@ -28,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _public = [
   'just_game_engine_editor.dart',
   'asset_store.dart',
+  'cook.dart',
   'decals.dart',
   'graphics.dart',
   'materials.dart',

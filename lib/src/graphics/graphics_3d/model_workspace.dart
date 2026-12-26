@@ -463,13 +463,16 @@ class ModelWorkspaceState extends State<ModelWorkspace> {
           EditorSegmented<TextureCompression>(
             value: s.textureCompression,
             options: const [
+              (TextureCompression.auto, 'Auto'),
               (TextureCompression.none, 'None'),
               (TextureCompression.etc2, 'ETC2'),
-              (TextureCompression.astc, 'ASTC'),
+              (TextureCompression.bc7, 'BC7'),
             ],
             tooltips: const {
-              TextureCompression.etc2: 'Not made yet: cooked uncompressed',
-              TextureCompression.astc: 'Not made yet: cooked uncompressed',
+              TextureCompression.auto: 'Plain while you work; packed for each platform by `just game cook`',
+              TextureCompression.none: 'Never packed: the sharpest, and 4 to 8 times the GPU memory',
+              TextureCompression.etc2: 'Packed for phones, on every platform',
+              TextureCompression.bc7: 'Packed for desktops, on every platform',
             },
             onChanged: (v) => edit(s.copyWith(textureCompression: v)),
           ),
