@@ -68,6 +68,9 @@ void main() {
     await start();
     plugin.sceneState.openScene(EditorScene(name: 'level'));
     const size = Size(1280, 720);
+    // The first frame lays out the icons' text, which is kept to be drawn
+    // again.
+    frame(size, preview: false);
     final without = frame(size, preview: false);
     final shown = frame(size, preview: true);
     expect(
@@ -75,7 +78,8 @@ void main() {
       greaterThan(without.made),
       reason: 'the preview was drawn, with its header',
     );
-    expect(shown.kept, without.kept, reason: 'its header is let go of');
+    expect(without.kept, 0, reason: 'a frame like the last keeps no more');
+    expect(shown.kept, 0, reason: 'its header is let go of');
   });
 
   test('no game preview over the four 3-D views', () async {

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show internal;
-import 'package:flutter/material.dart' show IconData;
 import 'package:flutter/painting.dart';
 import 'package:just_game_engine/just_game_engine.dart';
 
@@ -10,6 +9,7 @@ import 'package:just_editor_core/host.dart';
 import 'transform_gizmo.dart';
 import 'gizmo_3d_painter.dart' show screenBoundsOf3D;
 import 'gizmo_constants.dart';
+import 'marker_painter.dart';
 
 /// Gizmo handle identifier returned by [Gizmo2DHitTester.hitTest].
 enum GizmoHandle {
@@ -172,87 +172,10 @@ class Gizmo2DPainter {
     _paintSelectionRect(canvas, bounds.corners);
   }
 
-  /// Draws [marker]'s icon at each of [entities], regardless of selection,
-  /// so they can be found at a glance while editing. In 3-D at their place
-  /// in space; nothing for one behind the viewer.
+  /// The icons at entities with little to draw: cameras, lights, spawn
+  /// points and what modules mark.
   @internal
-  void paintMarkers(
-    Canvas canvas,
-    EditorMarker marker,
-    List<Entity> entities,
-    EditorView camera,
-    Size canvasSize,
-  ) {
-    if (entities.isEmpty || canvasSize == Size.zero) return;
-    camera.viewportSize = canvasSize;
-    for (final entity in entities) {
-      final transform = entity.getComponent<TransformComponent>();
-      if (transform == null) continue;
-      final at = camera.isPlanar
-          ? camera.worldToScreen(transform.position.toOffset())
-          : camera.projectToScreen(transform.position);
-      if (at == null) continue;
-      _paintMarkerIcon(
-        canvas,
-        at,
-        marker.icon,
-        marker.color,
-        marker.label?.call(entity),
-      );
-    }
-  }
-
-  void _paintMarkerIcon(
-    Canvas canvas,
-    Offset center,
-    IconData iconData,
-    Color accent,
-    String? label,
-  ) {
-    _paint
-      ..style = PaintingStyle.fill
-      ..color = accent.withValues(alpha: 0.18);
-    canvas.drawCircle(center, 16, _paint);
-
-    final iconPainter = TextPainter(
-      text: TextSpan(
-        text: String.fromCharCode(iconData.codePoint),
-        style: TextStyle(
-          fontSize: 20,
-          fontFamily: iconData.fontFamily,
-          package: iconData.fontPackage,
-          color: accent,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    iconPainter
-      ..paint(
-        canvas,
-        center - Offset(iconPainter.width / 2, iconPainter.height / 2),
-      )
-      // Made for this frame: its text layout goes with it.
-      ..dispose();
-    if (label == null || label.isEmpty) return;
-
-    final labelPainter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: accent,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    labelPainter
-      ..paint(
-        canvas,
-        Offset(center.dx - labelPainter.width / 2, center.dy + 18),
-      )
-      ..dispose();
-  }
+  final MarkerPainter markers = MarkerPainter();
 
   /// Rings every one of [entities] in [color] and labels it `#tag` — what
   /// a tag being pointed at means in the level.

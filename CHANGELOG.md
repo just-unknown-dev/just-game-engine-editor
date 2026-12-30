@@ -28,8 +28,15 @@
 - **Textures** in a model's import settings: Auto (plain while you work, packed for each platform by `just game cook`), None, ETC2 or BC7. ETC2 and ASTC were listed before and did nothing.
 - Time of day, weather, water, grass and sway (`TimeOfDayComponent`, `WeatherComponent`, `Water3DComponent`, `Grass3DComponent`, `Sway3DComponent`) can be added and set in the inspector, with the next just_game_engine.
 
+### Changed
+
+- **A city's icons and collider outlines are quick to draw**: 8 to 13 ms a frame in a level of 10,000 entities, where they took 107 to 207 ms (a debug build, without the GPU's part).
+  - Only the icons on the screen are drawn. In 3-D that is the nearest 100 of each kind, the farther ones smaller and fainter and without their label, so lamps and crossings no longer hide the level behind them. What is selected keeps its icon at any distance.
+  - Collider outlines off the screen, or too small to make out, are left out, and far curved ones have fewer lines. The trunks of a wood share one outline: a city's 14,000 trees took 200 MB for theirs.
+
 ### Fixed
 
+- The grid of the Model window and the 3-D material window was drawn over their settings.
 - A scene's loader waits for what the scene spawns as it plays, with the next just_game_engine: pressing Play has a city's cars and people there at once. They loaded only then, and turned up seconds later.
 - The ✕ of the decal, particle, material and model windows asks about unsaved changes. It closed the window and they were lost.
 

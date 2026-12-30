@@ -2,6 +2,9 @@
 // has 3-D physics), the outlines it draws, the checks it makes and their
 // fixes.
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_game_engine/just_game_engine.dart';
@@ -58,6 +61,118 @@ void main() {
     expect(ys.reduce((a, b) => a > b ? a : b), closeTo(1, 1e-9));
   });
 
+  group('outlines drawn', () {
+    const size = ui.Size(800, 600);
+
+    Entity box(EditorScope s, Vector3 at, {Vector3? half, Vector3? turn}) => s.world.createEntityWithComponents([
+          TransformComponent(position: at),
+          Collider3DComponent(size: (half ?? Vector3(0.5, 0.5, 0.5)) * 2, rotation: turn),
+        ]);
+
+    /// The lines drawn from 10 m before the middle, looking along +Z.
+    (List<ui.Offset>, ViewportOverlayContext) paint(EditorScope s, {Set<Entity> hidden = const {}}) {
+      final canvas = _Lines();
+      final view = OrbitFlyEditorView.of(OutputCamera())
+        ..pivot.setZero()
+        ..distance = 10
+        ..yaw = 0
+        ..pitch = 0
+        ..viewportSize = size
+        ..sync();
+      final context = ViewportOverlayContext(
+        canvas: canvas,
+        size: size,
+        view: view,
+        scope: s,
+        isShown: (e) => !hidden.contains(e),
+      );
+      Collider3DOverlay().paint(context);
+      return (canvas.points, context);
+    }
+
+    test('each where its collider is: turned, sized and moved with its entity', () {
+      final s = scope();
+      final e = s.world.createEntityWithComponents([
+        TransformComponent(position: Vector3(1, -0.5, 2), euler: Vector3(0.3, 0.8, -0.2)),
+        Collider3DComponent(
+          size: Vector3(1, 2, 3),
+          offset: Vector3(0.4, -0.2, 0.1),
+          rotation: Vector3(0.5, -0.4, 0.9),
+          scale: Vector3(1.5, 0.5, 2),
+        ),
+      ]);
+      final (points, context) = paint(s);
+      // By hand: scaled, turned and moved in the entity, then as it is.
+      final c = e.getComponent<Collider3DComponent>()!;
+      final matrix = Matrix4.identity();
+      e.getComponent<TransformComponent>()!.localToWorldInto(matrix);
+      final turn = Quaternion.euler(c.rotation.x, c.rotation.y, c.rotation.z);
+      final expected = <ui.Offset>[];
+      for (final (a, b) in Collider3DOverlay.boxLines(Vector3(0.5, 1, 1.5))) {
+        for (final p in [a, b]) {
+          final at = Vector3(p.x * 1.5, p.y * 0.5, p.z * 2);
+          turn.rotate(at);
+          at.add(c.offset);
+          matrix.transformPointInto(at, at);
+          expected.add(context.project(at)!);
+        }
+      }
+      expect(points, hasLength(24));
+      for (var i = 0; i < points.length; i++) {
+        expect((points[i] - expected[i]).distance, lessThan(0.01));
+      }
+    });
+
+    test('one off the screen or too small to see is left out; a selected one is not', () {
+      final s = scope();
+      box(s, Vector3.zero());
+      box(s, Vector3(300, 0, 0));
+      box(s, Vector3(0, 0, -40));
+      final far = box(s, Vector3(0, 0, 900));
+      expect(paint(s).$1, hasLength(24));
+      s.sceneState.selectEntity(far);
+      expect(paint(s).$1, hasLength(48));
+    });
+
+    test('a wood is drawn trunk by trunk, the far ones with fewer lines', () {
+      final s = scope();
+      Entity wood(List<SolidPart> trunks) => s.world.createEntityWithComponents([
+            TransformComponent(),
+            Collider3DComponent(shape: Collider3DShape.matchShape),
+            _Wood(trunks),
+          ]);
+      SolidCapsule trunk(double x, double z) => SolidCapsule(1, 0.2, x: x, z: z);
+      final full = Collider3DOverlay.partLines(trunk(0, 0)).length * 2;
+      final one = wood([trunk(0, 0)]);
+      expect(paint(s).$1, hasLength(full));
+      s.world.destroyEntity(one);
+      wood([trunk(0, 0), trunk(200, 0), trunk(0, -30), trunk(0, 1500)]);
+      expect(paint(s).$1, hasLength(full), reason: 'aside, behind and a speck: none of them');
+      wood([trunk(0, 60), trunk(2, 60)]);
+      final more = paint(s).$1.length - full;
+      expect(more, inInclusiveRange(2, full), reason: 'two far ones cost less than a near one');
+    });
+
+    test('an edge askew in a stretched parent stays while it is in view', () {
+      final s = scope();
+      // Turned by an eighth in an entity stretched along x: its long corner
+      // reaches farther than any of its sides grew.
+      s.world.createEntityWithComponents([
+        TransformComponent(position: Vector3(33, 0, 0), scale: Vector3(20, 1, 1)),
+        Collider3DComponent(size: Vector3(2, 0.02, 2), rotation: Vector3(0, math.pi / 4, 0)),
+      ]);
+      final (points, _) = paint(s);
+      expect(points.any((p) => (ui.Offset.zero & size).contains(p)), isTrue);
+    });
+
+    test('one partly in view is drawn, a hidden one is not', () {
+      final s = scope();
+      final wall = box(s, Vector3(30, 0, 0), half: Vector3(28, 1, 1));
+      expect(paint(s).$1, isNotEmpty);
+      expect(paint(s, hidden: {wall}).$1, isEmpty);
+    });
+  });
+
   group('checks', () {
     test('a body with no collider; its fix adds one, undoably', () {
       final s = scope();
@@ -99,4 +214,31 @@ void main() {
       expect(messages, contains(contains("isn't in the scene")));
     });
   });
+}
+
+/// A shape of these parts.
+final class _Wood extends Component implements SolidShapeSource {
+  _Wood(this.solidParts);
+
+  @override
+  final List<SolidPart> solidParts;
+
+  @override
+  Object get solidKey => solidParts;
+}
+
+/// Keeps the ends of the lines drawn.
+final class _Lines implements ui.Canvas {
+  final List<ui.Offset> points = [];
+
+  @override
+  void drawRawPoints(ui.PointMode mode, Float32List at, ui.Paint paint) {
+    expect(mode, ui.PointMode.lines);
+    for (var i = 0; i < at.length; i += 2) {
+      points.add(ui.Offset(at[i], at[i + 1]));
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

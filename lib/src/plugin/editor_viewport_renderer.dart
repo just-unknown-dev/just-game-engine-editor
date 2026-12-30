@@ -205,19 +205,16 @@ extension PluginRendering on JustGameEditorPlugin {
     // Cameras, spawn points and whatever else a module marks.
     final icons = showsGizmo(GizmoKind.icons);
     for (final marker in icons ? scope.markers : const <EditorMarker>[]) {
-      final where = marker.where;
-      _gizmoPainter.paintMarkers(
+      _gizmoPainter.markers.paint(
         canvas,
         marker,
-        [
-          for (final e in engine.world.query([
-            TransformComponent,
-            ...marker.components,
-          ]))
-            if (_gizmosShownFor(e) && (where == null || where(e))) e,
-        ],
+        engine.world.query([TransformComponent, ...marker.components]),
         camera,
         size,
+        isShown: _gizmosShownFor,
+        isSelected: (entity) =>
+            sceneState.selectedEntity.value?.id == entity.id ||
+            sceneState.isInMultiSelection(entity.id),
       );
     }
 
