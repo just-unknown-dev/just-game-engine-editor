@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Color, Paint, PaintingStyle;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:just_game_engine/just_game_engine.dart';
 import 'package:just_game_engine/just_game_engine_3d.dart';
 
@@ -64,6 +66,25 @@ final class Collider3DOverlay extends ViewportOverlay {
 
   @override
   void paint(ViewportOverlayContext context) {
+    _gather(context);
+    for (var i = 0; i < _batches.length; i++) {
+      context.drawLines(_batches[i].points, _batches[i].count, _paints[i]);
+    }
+  }
+
+  /// The lines [paint] draws, in the world.
+  @visibleForTesting
+  List<(Vector3, Vector3)> linesOf(ViewportOverlayContext context) {
+    _gather(context);
+    return [
+      for (final batch in _batches)
+        for (var i = 0; i < batch.count; i++)
+          (batch.point(i * 6), batch.point(i * 6 + 3)),
+    ];
+  }
+
+  /// Fills [_batches] with what there is to draw.
+  void _gather(ViewportOverlayContext context) {
     final world = context.world;
     for (final batch in _batches) {
       batch.count = 0;
@@ -83,7 +104,7 @@ final class Collider3DOverlay extends ViewportOverlay {
       _placeCollider(c);
       final sensor =
           entity.getComponent<RigidBody3DComponent>()?.isSensor ?? false;
-      _draw(context, entity, outline, sensor ? 1 : 0);
+      _add(context, entity, outline, sensor ? 1 : 0);
     }
     for (final entity in world.query([
       TransformComponent,
@@ -105,17 +126,14 @@ final class Collider3DOverlay extends ViewportOverlay {
         ..[9] = feet.x
         ..[10] = feet.y - ch.height / 2
         ..[11] = feet.z;
-      _draw(context, entity, outline, 2);
-    }
-    for (var i = 0; i < _batches.length; i++) {
-      context.drawLines(_batches[i].points, _batches[i].count, _paints[i]);
+      _add(context, entity, outline, 2);
     }
   }
 
   /// Adds [outline], placed by [_place], to the batch of its [kind]: what of
   /// it is on the screen and large enough to make out. Whether [entity] may
   /// be drawn is asked after that, since most of a big level is neither.
-  void _draw(
+  void _add(
     ViewportOverlayContext context,
     Entity entity,
     _Outline outline,
@@ -580,6 +598,8 @@ abstract final class _Wire {
 final class _Lines {
   Float32List points = Float32List(6 * 256);
   int count = 0;
+
+  Vector3 point(int i) => Vector3(points[i], points[i + 1], points[i + 2]);
 
   /// Adds [part]'s lines, each point placed by [m]: three columns and the
   /// place they start from. Not in [full], a part with curves gives fewer.

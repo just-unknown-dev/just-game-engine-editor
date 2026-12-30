@@ -3,7 +3,6 @@
 // fixes.
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -71,7 +70,6 @@ void main() {
 
     /// The lines drawn from 10 m before the middle, looking along +Z.
     (List<ui.Offset>, ViewportOverlayContext) paint(EditorScope s, {Set<Entity> hidden = const {}}) {
-      final canvas = _Lines();
       final view = OrbitFlyEditorView.of(OutputCamera())
         ..pivot.setZero()
         ..distance = 10
@@ -80,14 +78,17 @@ void main() {
         ..viewportSize = size
         ..sync();
       final context = ViewportOverlayContext(
-        canvas: canvas,
+        canvas: ui.Canvas(ui.PictureRecorder()),
         size: size,
         view: view,
         scope: s,
         isShown: (e) => !hidden.contains(e),
       );
-      Collider3DOverlay().paint(context);
-      return (canvas.points, context);
+      final overlay = Collider3DOverlay()..paint(context);
+      return ([
+        for (final (a, b) in overlay.linesOf(context))
+          for (final p in [a, b]) context.project(p)!,
+      ], context);
     }
 
     test('each where its collider is: turned, sized and moved with its entity', () {
@@ -225,20 +226,4 @@ final class _Wood extends Component implements SolidShapeSource {
 
   @override
   Object get solidKey => solidParts;
-}
-
-/// Keeps the ends of the lines drawn.
-final class _Lines implements ui.Canvas {
-  final List<ui.Offset> points = [];
-
-  @override
-  void drawRawPoints(ui.PointMode mode, Float32List at, ui.Paint paint) {
-    expect(mode, ui.PointMode.lines);
-    for (var i = 0; i < at.length; i += 2) {
-      points.add(ui.Offset(at[i], at[i + 1]));
-    }
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
 }
