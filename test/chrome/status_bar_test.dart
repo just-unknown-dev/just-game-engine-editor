@@ -76,6 +76,30 @@ void main() {
     await done(tester);
   });
 
+  testWidgets('AI assistants are named while they may connect, and only then', (
+    tester,
+  ) async {
+    if (!kDebugMode) return;
+    await pump(tester);
+    expect(find.textContaining('AI assistants'), findsNothing);
+
+    plugin.assistants.value = const [];
+    await refresh(tester);
+    expect(find.text('AI assistants: none connected'), findsOneWidget);
+
+    plugin.assistants.value = const ['Claude Code', 'Copilot'];
+    await refresh(tester);
+    expect(find.text('Claude Code, Copilot'), findsOneWidget);
+    await tester.tap(find.text('Claude Code, Copilot'));
+    expect(plugin.scope.chrome.settingsOpen.value, isTrue);
+    plugin.scope.chrome.settingsOpen.value = false;
+
+    plugin.assistants.value = null;
+    await refresh(tester);
+    expect(find.textContaining('Claude Code'), findsNothing);
+    await done(tester);
+  });
+
   testWidgets('in a 3-D scene the selection is where it is in metres, '
       'and how high', (tester) async {
     if (!kDebugMode) return;

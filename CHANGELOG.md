@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Your AI assistant in the editor.** Claude Code, Copilot or Codex, given the game with `just game mcp`, sees the open level and changes it: entities, components, fields, play-test and save. Each change is an undo step with the assistant's name in the History dock, and is checked as the inspector checks one. Off until switched on in Settings under **AI assistants**; it listens on this computer only, needs a secret made for each run, and the status bar says who is connected. Needs the next just_game_engine_cli.
+- **A game's own rules for it**: a module's `assistantRules` refuse a change that breaks one, or that makes a level too big, and can give the assistant tools of the game's own.
 - **A Profiler that says what a frame's time goes on**, with the next just_game_engine:
   - **Systems** lists every system and piece of the drawing with its last, average and longest time, and its share. **Flame** shows one frame piece within piece, zoomed with the wheel. A graph of the last frames marks those over the 60 or 30 fps budget; a press on one shows it.
   - **Memory** lists the models, textures, materials and sounds held, the largest first, by pool or by name.

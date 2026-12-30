@@ -129,6 +129,8 @@ extension PluginVisibility on JustGameEditorPlugin {
     } catch (_) {
       // The keyboard singleton is unavailable if no binding was initialized.
     }
+    _bridge?.dispose();
+    _bridge = null;
     _presence?.stop();
     _presence = null;
   }
@@ -138,6 +140,7 @@ extension PluginVisibility on JustGameEditorPlugin {
     if (!_suspended) return;
     _suspended = false;
     _presence ??= EditorPresence.start();
+    _bridge ??= EditorBridge.follow(this);
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
   }
 

@@ -262,6 +262,7 @@ class DockStatusStrip extends StatelessWidget {
                         plugin.sceneState.selectedEntity,
                         plugin.sceneState.multiSelectedIds,
                         plugin.playController.state,
+                        plugin.assistants,
                       ]),
                       builder: (context, _) => SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -332,6 +333,23 @@ class DockStatusStrip extends StatelessWidget {
                 : EditorTheme.warning,
           ),
       ],
+      // Someone other than the author may change the level: always said.
+      if (plugin.assistants.value case final assistants?)
+        [
+          _Fact(
+            icon: Icons.smart_toy_outlined,
+            text: assistants.isEmpty
+                ? 'AI assistants: none connected'
+                : assistants.join(', '),
+            color: assistants.isEmpty ? null : EditorTheme.accent,
+            tooltip: assistants.isEmpty
+                ? 'AI assistants on this computer may connect to the editor: '
+                      'open the settings'
+                : 'Connected: it can see and change this level. Open the '
+                      'settings to switch it off',
+            onTap: () => scope.chrome.settingsOpen.value = true,
+          ),
+        ],
       // A clean project has a quiet bar: these show only when non-zero.
       if (errors + warnings + problems > 0)
         [

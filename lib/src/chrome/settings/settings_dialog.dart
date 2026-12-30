@@ -14,6 +14,7 @@ import 'setting_row.dart';
 import 'shortcut_row.dart';
 import '../toolbars/quick_snap_bar.dart';
 import '../../level_designer/level_designer_3d/panels/space_status_controls.dart';
+import '../../plugin/bridge/editor_bridge.dart';
 import '../../plugin/commands/built_in_commands.dart';
 
 part 'settings_keyboard_page.dart';
@@ -285,6 +286,12 @@ class _EditorSettingsDialogState extends State<EditorSettingsDialog> {
       'Every command, and the keys that run it. Click a command\'s keys to '
           'change them.',
     ),
+    const _Page(
+      _assistants,
+      'AI assistants',
+      Icons.smart_toy_outlined,
+      'Letting your own AI assistant see and change the open level.',
+    ),
     for (final section in _scope.settingsSections)
       _Page(
         'module:${section.id}',
@@ -325,6 +332,11 @@ class _EditorSettingsDialogState extends State<EditorSettingsDialog> {
       if (shown != null && mounted) _scope.prefs.settings.value = shown;
     });
   }
+
+  /// Kept in a preference of its own, so nothing else rebuilds the page's
+  /// "changed" marks.
+  void _letAssistantsIn(bool on) =>
+      setState(() => unawaited(_scope.prefs.set(EditorBridge.enabled, on)));
 
   void _save(OverlayUiSettings next) {
     _previewSoon?.cancel();

@@ -19,6 +19,7 @@ import 'package:just_game_engine_editor/src/chrome/settings/settings_dialog.dart
 import 'package:just_game_engine_editor/src/chrome/settings/shortcut_row.dart';
 
 import '../support/test_scope.dart';
+import 'package:just_game_engine_editor/src/plugin/bridge/editor_bridge.dart';
 import 'package:just_game_engine_editor/src/scenes/scene_io.dart';
 import 'package:just_game_engine_editor/src/entities/scope_entities.dart';
 import 'package:just_game_engine_editor/src/plugin/commands/built_in_bindings.dart';
@@ -73,6 +74,33 @@ void main() {
     consoleTimestamps: false,
     messageLevel: MessageLevel.errors,
   );
+
+  testWidgets('AI assistants are let in by one switch, off until then, that '
+      'a file of settings does not carry', (tester) async {
+    final scope = testScope();
+    await _pumpDialog(tester, scope);
+    await tester.tap(find.text('AI assistants'));
+    await tester.pumpAndSettle();
+    expect(scope.prefs.get(EditorBridge.enabled), isFalse);
+    final row = find.ancestor(
+      of: find.text('Let AI assistants change this level'),
+      matching: find.byType(SettingRow),
+    );
+    final toggle = find.descendant(
+      of: row,
+      matching: find.byType(EditorToggle),
+    );
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(scope.prefs.get(EditorBridge.enabled), isTrue);
+    expect(
+      jsonEncode(OverlaySettingsStore.encode(scope.prefs.settings.value)),
+      isNot(contains('assistants')),
+    );
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(scope.prefs.get(EditorBridge.enabled), isFalse);
+  });
 
   group('stored and carried', () {
     test('every setting comes back as it was stored', () {

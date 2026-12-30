@@ -44,6 +44,7 @@ class HistoryDock extends StatelessWidget {
               for (var i = 0; i < done.length; i++)
                 _HistoryRow(
                   label: done[i].label,
+                  byAssistant: done[i] is AssistantCommand,
                   isCurrent: i == done.length - 1,
                   isUndone: false,
                   onTap: () => h.jumpTo(i + 1),
@@ -51,6 +52,7 @@ class HistoryDock extends StatelessWidget {
               for (var i = 0; i < undone.length; i++)
                 _HistoryRow(
                   label: undone[i].label,
+                  byAssistant: undone[i] is AssistantCommand,
                   isCurrent: false,
                   isUndone: true,
                   onTap: () => h.jumpTo(done.length + i + 1),
@@ -69,9 +71,13 @@ class _HistoryRow extends StatelessWidget {
     required this.isCurrent,
     required this.isUndone,
     required this.onTap,
+    this.byAssistant = false,
   });
 
   final String label;
+
+  /// Whether an AI assistant did it.
+  final bool byAssistant;
   final bool isCurrent;
   final bool isUndone;
   final VoidCallback onTap;
@@ -97,6 +103,15 @@ class _HistoryRow extends StatelessWidget {
                 : EditorTheme.textMuted,
           ),
           const SizedBox(width: 6),
+          if (byAssistant) ...[
+            Icon(
+              Icons.smart_toy_outlined,
+              size: 12,
+              color: EditorTheme.textSecondary,
+              semanticLabel: 'By an AI assistant',
+            ),
+            const SizedBox(width: 4),
+          ],
           Expanded(
             child: Text(
               label,

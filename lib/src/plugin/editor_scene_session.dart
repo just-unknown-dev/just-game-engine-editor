@@ -56,6 +56,32 @@ extension PluginScenes on JustGameEditorPlugin {
     return true;
   }
 
+  /// Why the open level cannot be changed by code now — by an AI
+  /// assistant — in words, or null when it can: autosave waits for the same.
+  @internal
+  String? get whyNotEditable {
+    if (playController.state.value != EditorPlayState.stopped) {
+      return 'A play-test is on, and what it changes is thrown away: stop it '
+          'first (editor_play).';
+    }
+    if (sceneIO.isBusy || _saving || _openingScene) {
+      return 'The editor is opening or saving a level: try again in a moment.';
+    }
+    if ((designer.value?.hasActiveGesture ?? false) ||
+        (designer.value?.hasChromeGesture ?? false) ||
+        viewport.isDragging) {
+      return 'The author is in the middle of an edit: try again in a moment.';
+    }
+    if (scope.isAuthoredStateHeld) {
+      return 'The editor is showing a preview: ask the author to close it.';
+    }
+    if (!isVisible.value) {
+      return 'The editor is hidden and the game runs on the level: ask the '
+          'author to show it (F1).';
+    }
+    return null;
+  }
+
   /// Counts what the scene about to open asks to load, for the loader:
   /// sprites, atlases, tile maps and the rest read through [spriteAssets],
   /// and 3-D models. What was loading before it is left out.

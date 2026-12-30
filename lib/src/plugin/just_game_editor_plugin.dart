@@ -27,6 +27,7 @@ import '../entities/entity_ops.dart';
 import '../physics/physics_bodies.dart';
 import 'viewport_input.dart';
 import '../play/play_controller.dart';
+import 'bridge/editor_bridge.dart';
 import 'editor_presence.dart';
 import '../scenes/scene_io.dart';
 import '../scenes/scene_loading.dart' show AssetTally;
@@ -550,6 +551,19 @@ class JustGameEditorPlugin implements EnginePlugin {
 
   EditorPresence? _presence;
 
+  /// Lets an AI assistant on this computer in, while the author has that
+  /// switched on.
+  EditorBridge? _bridge;
+
+  /// The names of the AI assistants connected to this editor
+  /// (`just game mcp`): empty when they may connect and none is, null while
+  /// the author has them switched off.
+  @internal
+  final Signal<List<String>?> assistants = Signal(
+    null,
+    debugLabel: 'assistants',
+  );
+
   /// The systems of the editor's own [_initialize] added to the game's
   /// world — they read the editor's state — taken out again by [dispose].
   final List<System> _ownSystems = [];
@@ -592,6 +606,7 @@ class JustGameEditorPlugin implements EnginePlugin {
       rethrow;
     }
     _isInitialized = true;
+    _bridge = EditorBridge.follow(this);
     // Launching the editor entry point is asking for the editor: open it and
     // its status panel straight away rather than waiting for F1.
     if (_startVisible) setVisible(true);
@@ -1765,6 +1780,7 @@ class JustGameEditorPlugin implements EnginePlugin {
       showGamePreview,
       mouseWithEditor,
       gridSize,
+      assistants,
     ]) {
       signal.dispose();
     }

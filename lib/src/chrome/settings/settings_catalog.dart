@@ -11,6 +11,7 @@ const String _playing = 'playing';
 const String _console = 'console';
 const String _performance = 'performance';
 const String _keyboard = 'keyboard';
+const String _assistants = 'assistants';
 
 bool _same(double a, double b) => (a - b).abs() < 1e-6;
 
@@ -57,7 +58,41 @@ extension _SettingsCatalog on _EditorSettingsDialogState {
       ..._playingSettings(s),
       ..._consoleSettings(s, d, accent),
       ..._performanceSettings(s, d, accent),
+      _assistantSetting(accent),
     ];
+  }
+
+  // ── AI assistants ──────────────────────────────────────────────────────
+
+  /// Its own preference rather than one of [OverlayUiSettings]: those are
+  /// exported and imported, and a file from someone else must not switch
+  /// this on.
+  _Setting _assistantSetting(Color accent) {
+    final prefs = _scope.prefs;
+    return _Setting(
+      page: _assistants,
+      label: 'Let AI assistants change this level',
+      hint:
+          'An assistant on this computer that you gave this game to '
+          '(just game mcp) can then see the open level, change it and save '
+          'it. Each change is a step Ctrl+Z takes back. The status bar says '
+          'who is connected; switching this off disconnects them.',
+      keywords: 'mcp claude copilot codex agent bridge connect',
+      isDefault: !prefs.get(EditorBridge.enabled),
+      reset: (s) {
+        _letAssistantsIn(false);
+        return s;
+      },
+      control: ValueListenableBuilder<bool>(
+        valueListenable: prefs.watch(EditorBridge.enabled),
+        builder: (context, on, _) => EditorToggle(
+          value: on,
+          label: 'Let AI assistants change this level',
+          accent: accent,
+          onChanged: _letAssistantsIn,
+        ),
+      ),
+    );
   }
 
   // ── Appearance ─────────────────────────────────────────────────────────
