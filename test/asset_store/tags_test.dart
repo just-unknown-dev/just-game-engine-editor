@@ -171,6 +171,7 @@ void main() {
     expect(stages, {
       'just_ai_editor': ItemStage.beta,
       'just_animator_editor': ItemStage.beta,
+      'just_character_kit': ItemStage.beta,
       'just_crowd_kit': ItemStage.beta,
       'just_first_person_kit': ItemStage.beta,
       'just_input_editor': ItemStage.beta,
@@ -184,6 +185,7 @@ void main() {
       'just_third_person_kit': ItemStage.beta,
       'just_traffic_kit': ItemStage.beta,
       'just_ui_editor': ItemStage.experimental,
+      'just_vegetation_kit': ItemStage.beta,
       'just_world_builder_kit': ItemStage.beta,
     });
   });
@@ -216,6 +218,6 @@ void main() {
       );
       checked.add(m.id);
     }
-    expect(checked, hasLength(16));
+    expect(checked, hasLength(18));
   });
 }
