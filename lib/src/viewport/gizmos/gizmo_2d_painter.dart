@@ -36,7 +36,10 @@ enum GizmoHandle {
   scaleUniform(GizmoOp.scale, GizmoAxes.x | GizmoAxes.y | GizmoAxes.z),
 
   /// The 3-D gizmo's outer ring: turns about the way the view looks.
-  rotateView(GizmoOp.rotate, 0);
+  rotateView(GizmoOp.rotate, 0),
+
+  /// The 3-D gizmo's middle: moves across the view, as far away as it is.
+  translateView(GizmoOp.translate, GizmoAxes.x | GizmoAxes.y | GizmoAxes.z);
 
   const GizmoHandle(this.op, this.axes);
 
@@ -101,7 +104,8 @@ class Gizmo2DPainter {
   /// positions: all of them in one, arrows to move it, handles to scale it,
   /// or a ring to turn it — as the toolbar says. [allows] is what [entity]
   /// can take; All leaves the rest off. [outline] draws the frame round it,
-  /// a gizmo the editor's switch hides; the handles stay.
+  /// a gizmo the editor's switch hides; the handles stay. The [active]
+  /// handle, dragged or under the pointer, is lit.
   ///
   /// [canvasSize] is the full viewport size.
   @internal
@@ -113,6 +117,7 @@ class Gizmo2DPainter {
     TransformMode mode = TransformMode.all,
     Set<TransformMode>? allows,
     bool outline = true,
+    GizmoHandle active = GizmoHandle.none,
   }) {
     final transform = entity.getComponent<TransformComponent>();
     if (transform == null) return;
@@ -134,18 +139,24 @@ class Gizmo2DPainter {
           rotation: transform.angle,
           scale: allows?.contains(TransformMode.scale) ?? true,
           rotate: allows?.contains(TransformMode.rotate) ?? true,
+          active: active,
         );
       case TransformMode.move:
-        TransformGizmo.paintMove(canvas, screenPos);
+        TransformGizmo.paintMove(canvas, screenPos, active: active);
       case TransformMode.scale:
-        TransformGizmo.paintScaleAxes(canvas, screenPos);
-        TransformGizmo.paintScaleCorners(canvas, bounds.corners);
+        TransformGizmo.paintScaleAxes(canvas, screenPos, active: active);
+        TransformGizmo.paintScaleCorners(
+          canvas,
+          bounds.corners,
+          active: active,
+        );
       case TransformMode.rotate:
         TransformGizmo.paintRotate(
           canvas,
           screenPos,
           _rotRadius,
           angle: transform.angle,
+          active: active,
         );
     }
 

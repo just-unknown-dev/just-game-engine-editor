@@ -129,6 +129,7 @@ abstract final class LookContributions {
   /// Picture volumes with a box, marked where they are.
   static final EditorMarker volumes = EditorMarker(
     id: 'pictureVolume',
+    name: 'Picture volumes',
     components: const [PostProcessVolumeComponent],
     icon: Icons.camera_outlined,
     color: const Color(0xFFCE93D8),

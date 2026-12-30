@@ -30,6 +30,7 @@ abstract final class BuiltInLighting2DContributions {
   /// A marker on every 2-D light.
   static const EditorMarker lights = EditorMarker(
     id: 'lighting.light2D',
+    name: 'Lights',
     components: [jge.Light2DComponent],
     icon: Icons.lightbulb_outline,
     color: color,
@@ -38,6 +39,7 @@ abstract final class BuiltInLighting2DContributions {
   /// A marker on the scene's lighting.
   static const EditorMarker lighting = EditorMarker(
     id: 'lighting.lighting2D',
+    name: 'Scene lighting',
     components: [jge.Lighting2DComponent],
     icon: Icons.wb_twilight,
     color: color,

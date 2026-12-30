@@ -19,6 +19,7 @@ abstract final class BuiltInAudioContributions {
   /// A marker on every entity with a sound source.
   static const EditorMarker sources = EditorMarker(
     id: 'audio.source',
+    name: 'Sounds',
     components: [jge.AudioSourceComponent],
     icon: Icons.volume_up_rounded,
     color: color,
@@ -27,6 +28,7 @@ abstract final class BuiltInAudioContributions {
   /// A marker on the listener.
   static const EditorMarker listener = EditorMarker(
     id: 'audio.listener',
+    name: 'Listeners',
     components: [jge.AudioListenerComponent],
     icon: Icons.hearing_rounded,
     color: color,

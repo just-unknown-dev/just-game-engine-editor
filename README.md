@@ -106,7 +106,7 @@ flutter run -t lib/main_editor.dart -d windows   # or macos, linux
 - **Play-testing** in place: Play, Pause, Step, Restart and speed, a preview of what the game camera sees, and the level put back exactly as authored on Stop.
 - **Transform tools**: All (Q), Move (W), Scale (E) and Rotate (R), from a floating toolbar at the top right of the viewport, with the Asset Store's shop button under it. Moving a parent carries its children.
 - **Snapping**: a move step, rotation and scale steps, smart snapping to other entities and guides, one switch for the whole editor. Ctrl (Cmd on macOS) suspends it mid-drag.
-- **Gizmos per mode**: markers, camera frames, light and sound reach, collider and selection outlines, shown or hidden for the editor, the Level Designer and a play-test, each on its own.
+- **Gizmos per mode**: markers, camera frames, light and sound reach, collider and selection outlines, shown or hidden for the editor, the Level Designer and a play-test, each on its own; right-click the Gizmos button for which kinds, which icons and how big.
 - **Scene tree**: re-parent, reorder, group, rename, enable, hide, lock, isolate, colour labels, and filters by component, tag, layer or problem.
 - **Inspector**, built from each component's runtime definition: an editor for every field type, a colour picker, tag and entity pickers, input action pickers (the actions of the project's `.input.json` files), and cards you can rearrange.
 - **Physics**: 2-D and 3-D bodies look and work alike. Body type, material presets, Fit to visual, collider handles in the viewport, named collision layers, and a live readout while playing.
@@ -515,12 +515,13 @@ A scene made 3-D (*New scene → 3D*, or a file with `"mode": "3d"`) is seen thr
 | Numpad `1` / `3` / `7` | Look from the front, the right, above (with Ctrl, the other side) |
 | `X` | The gizmo in the world's axes or the entity's own |
 
-- **The gizmo** has arrows, plane squares, rotation rings and scale boxes. It snaps in metres, degrees and scale steps while snapping is on. A second press on the selected entity drags it along the ground. Each drag is one undo step.
+- **The gizmo** has arrows, plane squares, rotation rings, scale boxes and a middle that moves across the view. The handle under the pointer lights up; while it is dragged, the gizmo says how far it has come. It snaps in metres, degrees and scale steps while snapping is on. A second press on the selected entity drags it along the ground. Each drag is one undo step.
 - **Picking** casts a ray at each entity's box, then at its real shape where a module knows it (a model, a 3-D shape).
-- **The grid** is drawn on the working plane (the ground, y = 0, unless the 3-D Level Designer moved or turned it), in the move step, the X axis red and the Z axis blue. Cameras and spawn points are drawn as markers.
+- **The grid** is drawn on the working plane (the ground, y = 0, unless the 3-D Level Designer moved or turned it), in the move step, the X axis red and the Z axis blue.
+- **Icons** mark cameras, lights, sounds and spawn points, with what the modules add. A click on one selects it. They shrink with the distance and are faint behind a wall. The Gizmos menu turns each kind off, sizes them, and says what they do behind things.
 - **Placing.** New entity, Paste and dropped files land where the pointer meets the ground, or the face of what is under it. The viewport menu offers the 3-D prefabs on that surface, grouped by category when there are many: the editor's eleven 3-D shapes, and a Solid and a Trigger of each when the game has 3-D physics, then the modules' own.
 - **Handles.** A module can put points of the selection in the viewport to drag (a 3-D polygon's corners); Ctrl snaps them, and each drag is one undo step.
-- **3-D physics** shows itself when the game's engine has `Physics3D`: collider and character outlines, the rigid body's material presets, the Solid and Trigger variants, and Problems checks with fixes. A 2-D project gets none of it.
+- **3-D physics** shows itself when the game's engine has `Physics3D`: collider and character outlines (the selection's, or every one from the Gizmos menu), the rigid body's material presets, the Solid and Trigger variants, and Problems checks with fixes. A 2-D project gets none of it.
 
 The game preview (F4) shows the game's own 3-D image.
 

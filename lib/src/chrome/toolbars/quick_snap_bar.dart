@@ -24,6 +24,7 @@ class QuickSnapBar extends StatefulWidget {
     required this.settings,
     required this.mode,
     this.snapping = true,
+    this.room = double.infinity,
   });
 
   final EditorScope scope;
@@ -36,6 +37,9 @@ class QuickSnapBar extends StatefulWidget {
   /// Whether snapping and the grid are under it: not in a play-test, where
   /// only the gizmos are.
   final bool snapping;
+
+  /// How tall the gizmo menu may stand: it scrolls past that.
+  final double room;
 
   /// The commands its buttons run: no keys of their own until one is
   /// given them on the Keyboard page.
@@ -235,6 +239,7 @@ class _QuickSnapBarState extends State<QuickSnapBar> {
         scope: _scope,
         settings: settings,
         mode: mode,
+        room: widget.room,
         onClose: _close,
       ),
       _Row.snap when space => QuickValueRow(

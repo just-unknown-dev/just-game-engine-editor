@@ -72,6 +72,10 @@ final class Collider3DOverlay extends ViewportOverlay {
     }
   }
 
+  /// Whether every collider in view is outlined, as the Collision view does,
+  /// or only the selection's: a city's all at once hide the city.
+  bool all = false;
+
   /// The lines [paint] draws, in the world.
   @visibleForTesting
   List<(Vector3, Vector3)> linesOf(ViewportOverlayContext context) {
@@ -89,10 +93,10 @@ final class Collider3DOverlay extends ViewportOverlay {
     for (final batch in _batches) {
       batch.count = 0;
     }
-    for (final entity in world.query([
-      TransformComponent,
-      Collider3DComponent,
-    ])) {
+    final some = all ? null : _ofSelection(context);
+    for (final entity
+        in some ?? world.query([TransformComponent, Collider3DComponent])) {
+      if (!entity.hasComponent<Collider3DComponent>()) continue;
       final c = entity.getComponent<Collider3DComponent>()!;
       final outline = c.shape == Collider3DShape.matchShape
           ? _matchedOutline(
@@ -106,10 +110,10 @@ final class Collider3DOverlay extends ViewportOverlay {
           entity.getComponent<RigidBody3DComponent>()?.isSensor ?? false;
       _add(context, entity, outline, sensor ? 1 : 0);
     }
-    for (final entity in world.query([
-      TransformComponent,
-      CharacterBody3DComponent,
-    ])) {
+    for (final entity
+        in some ??
+            world.query([TransformComponent, CharacterBody3DComponent])) {
+      if (!entity.hasComponent<CharacterBody3DComponent>()) continue;
       final ch = entity.getComponent<CharacterBody3DComponent>()!;
       // Its feet are its position; the capsule stands up from them (-Y).
       final feet = entity.getComponent<TransformComponent>()!.position;
@@ -128,6 +132,27 @@ final class Collider3DOverlay extends ViewportOverlay {
         ..[11] = feet.z;
       _add(context, entity, outline, 2);
     }
+  }
+
+  /// What is selected and all that is part of it, of what has a place: a
+  /// car's wheels and doors with the car.
+  static List<Entity> _ofSelection(ViewportOverlayContext context) {
+    final world = context.world;
+    final seen = <EntityId>{};
+    final out = <Entity>[];
+    void add(Entity entity) {
+      if (!seen.add(entity.id)) return;
+      if (entity.hasComponent<TransformComponent>()) out.add(entity);
+      for (final id
+          in entity.getComponent<ChildrenComponent>()?.childIds ??
+              const <EntityId>[]) {
+        final child = world.getEntity(id);
+        if (child != null) add(child);
+      }
+    }
+
+    context.scope.sceneState.selectedEntities.forEach(add);
+    return out;
   }
 
   /// Adds [outline], placed by [_place], to the batch of its [kind]: what of

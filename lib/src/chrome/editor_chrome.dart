@@ -336,6 +336,14 @@ class FullEditorChrome extends StatelessWidget {
                       settings: settings,
                       mode: gizmoMode,
                       snapping: quickSnap,
+                      room: math.max(
+                        160,
+                        size.height -
+                            gameInsets.vertical -
+                            gearMargin * 2 -
+                            SettingsGearButton.height -
+                            8,
+                      ),
                     ),
                     // The gap between the frames of the column above.
                     const SizedBox(height: 8),

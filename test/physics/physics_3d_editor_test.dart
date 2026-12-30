@@ -69,7 +69,7 @@ void main() {
         ]);
 
     /// The lines drawn from 10 m before the middle, looking along +Z.
-    (List<ui.Offset>, ViewportOverlayContext) paint(EditorScope s, {Set<Entity> hidden = const {}}) {
+    (List<ui.Offset>, ViewportOverlayContext) paint(EditorScope s, {Set<Entity> hidden = const {}, bool all = true}) {
       final view = OrbitFlyEditorView.of(OutputCamera())
         ..pivot.setZero()
         ..distance = 10
@@ -84,12 +84,33 @@ void main() {
         scope: s,
         isShown: (e) => !hidden.contains(e),
       );
-      final overlay = Collider3DOverlay()..paint(context);
+      final overlay = Collider3DOverlay()
+        ..all = all
+        ..paint(context);
       return ([
         for (final (a, b) in overlay.linesOf(context))
           for (final p in [a, b]) context.project(p)!,
       ], context);
     }
+
+    test("the selection's, with those of what is part of it, unless all are "
+        'asked for', () {
+      final s = scope();
+      Entity box(double x, [Entity? parent]) => s.world.createEntityWithComponents([
+        TransformComponent(position: Vector3(x, 0, 0)),
+        Collider3DComponent(size: Vector3(0.2, 0.2, 0.2)),
+        if (parent != null) ParentComponent(parentId: parent.id),
+      ], name: 'Box $x');
+      final car = box(-0.5), other = box(0.5);
+      final wheel = box(0, car);
+      car.addComponent(ChildrenComponent()..childIds.add(wheel.id));
+      expect(paint(s, all: false).$1, isEmpty);
+      s.sceneState.selectEntity(car);
+      expect(paint(s, all: false).$1, hasLength(48), reason: 'two boxes');
+      s.sceneState.selectEntity(other);
+      expect(paint(s, all: false).$1, hasLength(24));
+      expect(paint(s).$1, hasLength(72));
+    });
 
     test('each where its collider is: turned, sized and moved with its entity', () {
       final s = scope();
