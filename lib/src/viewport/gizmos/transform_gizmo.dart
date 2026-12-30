@@ -173,11 +173,19 @@ abstract final class TransformGizmo {
 
   // ── Drawing, on the screen ───────────────────────────────────────────────
 
+  /// [color], or the highlight when [handle] is the [active] one: under the
+  /// pointer, or being dragged.
+  static Color _lit(GizmoHandle handle, GizmoHandle active, Color color) =>
+      handle == active ? GizmoConstants.colActive : color;
+
   /// Two arrows, X to the right and Y up, and a square where they meet
   /// that moves on both.
-  static void paintMove(Canvas canvas, Offset centre) {
-    _arrowTo(canvas, centre, xEnd(centre), GizmoConstants.colX);
-    _arrowTo(canvas, centre, yEnd(centre), GizmoConstants.colY);
+  static void paintMove(
+    Canvas canvas,
+    Offset centre, {
+    GizmoHandle active = GizmoHandle.none,
+  }) {
+    _arrows(canvas, centre, active);
     final square = Rect.fromCenter(
       center: centre,
       width: _square * 2,
@@ -188,7 +196,11 @@ abstract final class TransformGizmo {
         square,
         _paint
           ..style = PaintingStyle.fill
-          ..color = GizmoConstants.colMove.withValues(alpha: 0.9),
+          ..color = _lit(
+            GizmoHandle.translateXY,
+            active,
+            GizmoConstants.colMove,
+          ).withValues(alpha: 0.9),
       )
       ..drawRect(
         square,
@@ -201,10 +213,14 @@ abstract final class TransformGizmo {
 
   /// Two lines, X and Y, each ending in the square that stretches along
   /// it.
-  static void paintScaleAxes(Canvas canvas, Offset centre) {
+  static void paintScaleAxes(
+    Canvas canvas,
+    Offset centre, {
+    GizmoHandle active = GizmoHandle.none,
+  }) {
     for (final (end, color) in [
-      (xEnd(centre), GizmoConstants.colX),
-      (yEnd(centre), GizmoConstants.colY),
+      (xEnd(centre), _lit(GizmoHandle.scaleX, active, GizmoConstants.colX)),
+      (yEnd(centre), _lit(GizmoHandle.scaleY, active, GizmoConstants.colY)),
     ]) {
       canvas.drawLine(
         centre,
@@ -219,13 +235,19 @@ abstract final class TransformGizmo {
   }
 
   /// A square on each of [corners], which scale evenly.
-  static void paintScaleCorners(Canvas canvas, List<Offset> corners) {
-    for (final corner in corners) {
+  static void paintScaleCorners(
+    Canvas canvas,
+    List<Offset> corners, {
+    GizmoHandle active = GizmoHandle.none,
+  }) {
+    for (final (i, corner) in corners.indexed) {
       _handle(
         canvas,
         corner,
         (GizmoConstants.scaleHandle * _k),
-        GizmoConstants.colScale,
+        i < _corners.length
+            ? _lit(_corners[i], active, GizmoConstants.colScale)
+            : GizmoConstants.colScale,
       );
     }
   }
@@ -237,14 +259,16 @@ abstract final class TransformGizmo {
     Offset centre,
     double radius, {
     double angle = 0,
+    GizmoHandle active = GizmoHandle.none,
   }) {
+    final color = _lit(GizmoHandle.rotate, active, GizmoConstants.colRot);
     canvas.drawCircle(
       centre,
       radius,
       _paint
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = GizmoConstants.colRot.withValues(alpha: 0.85),
+        ..color = color.withValues(alpha: 0.85),
     );
     final knob = centre + Offset(math.cos(angle), math.sin(angle)) * radius;
     canvas
@@ -253,14 +277,14 @@ abstract final class TransformGizmo {
         knob,
         _paint
           ..strokeWidth = 1
-          ..color = GizmoConstants.colRot.withValues(alpha: 0.5),
+          ..color = color.withValues(alpha: 0.5),
       )
       ..drawCircle(
         knob,
         (GizmoConstants.dotRadius * _k),
         _paint
           ..style = PaintingStyle.fill
-          ..color = GizmoConstants.colRot,
+          ..color = color,
       );
   }
 
@@ -275,15 +299,26 @@ abstract final class TransformGizmo {
     double rotation = 0,
     bool scale = true,
     bool rotate = true,
+    GizmoHandle active = GizmoHandle.none,
   }) {
-    _arrowTo(canvas, centre, xEnd(centre), GizmoConstants.colX);
-    _arrowTo(canvas, centre, yEnd(centre), GizmoConstants.colY);
+    _arrows(canvas, centre, active);
     if (scale) {
       final along = GizmoConstants.axisSquareOffset * _k;
-      _handle(canvas, centre + Offset(along, 0), _tip, GizmoConstants.colX);
-      _handle(canvas, centre + Offset(0, -along), _tip, GizmoConstants.colY);
+      _handle(
+        canvas,
+        centre + Offset(along, 0),
+        _tip,
+        _lit(GizmoHandle.scaleX, active, GizmoConstants.colX),
+      );
+      _handle(
+        canvas,
+        centre + Offset(0, -along),
+        _tip,
+        _lit(GizmoHandle.scaleY, active, GizmoConstants.colY),
+      );
     }
     if (rotate) {
+      final color = _lit(GizmoHandle.rotate, active, GizmoConstants.colRot);
       canvas
         ..drawArc(
           Rect.fromCircle(
@@ -296,14 +331,14 @@ abstract final class TransformGizmo {
           _paint
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2
-            ..color = GizmoConstants.colRot.withValues(alpha: 0.6),
+            ..color = color.withValues(alpha: 0.6),
         )
         ..drawCircle(
           _arcEnd(centre, rotation),
           (GizmoConstants.dotRadius * _k),
           _paint
             ..style = PaintingStyle.fill
-            ..color = GizmoConstants.colRot,
+            ..color = color,
         );
     }
     canvas
@@ -312,7 +347,11 @@ abstract final class TransformGizmo {
         (GizmoConstants.moveHandleRadius * _k),
         _paint
           ..style = PaintingStyle.fill
-          ..color = GizmoConstants.colMove.withValues(alpha: 0.9),
+          ..color = _lit(
+            GizmoHandle.translateXY,
+            active,
+            GizmoConstants.colMove,
+          ).withValues(alpha: 0.9),
       )
       ..drawCircle(
         centre,
@@ -322,7 +361,29 @@ abstract final class TransformGizmo {
           ..strokeWidth = 1.2
           ..color = const Color(0xFF000000).withValues(alpha: 0.45),
       );
-    if (scale) paintScaleCorners(canvas, corners);
+    if (scale) paintScaleCorners(canvas, corners, active: active);
+  }
+
+  static const List<GizmoHandle> _corners = [
+    GizmoHandle.scaleNW,
+    GizmoHandle.scaleNE,
+    GizmoHandle.scaleSE,
+    GizmoHandle.scaleSW,
+  ];
+
+  static void _arrows(Canvas canvas, Offset centre, GizmoHandle active) {
+    _arrowTo(
+      canvas,
+      centre,
+      xEnd(centre),
+      _lit(GizmoHandle.translateX, active, GizmoConstants.colX),
+    );
+    _arrowTo(
+      canvas,
+      centre,
+      yEnd(centre),
+      _lit(GizmoHandle.translateY, active, GizmoConstants.colY),
+    );
   }
 
   static void _handle(Canvas canvas, Offset at, double half, Color color) {

@@ -253,6 +253,7 @@ final class CameraFrustumOverlay extends ViewportOverlay {
 /// Lights, marked where they are so a light can be found and picked.
 final EditorMarker lightMarker = EditorMarker(
   id: 'light',
+  name: 'Lights',
   components: const [Light3DComponent],
   icon: Icons.lightbulb_outline,
   color: const Color(0xFFFFD54F),

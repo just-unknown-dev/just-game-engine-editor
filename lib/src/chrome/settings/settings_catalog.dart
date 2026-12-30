@@ -684,6 +684,56 @@ extension _SettingsCatalog on _EditorSettingsDialogState {
     _Setting(
       page: _viewport,
       group: 'Drawing',
+      label: 'Icon size',
+      hint:
+          'How big the icons of cameras, lights, sounds and the like are '
+          'drawn. In a 3-D scene they shrink with the distance from there.',
+      keywords: 'icons markers size camera light gizmo',
+      isDefault: _same(s.iconScale, d.iconScale),
+      reset: (s) => s.copyWith(iconScale: d.iconScale),
+      control: _slider(
+        s,
+        s.iconScale,
+        OverlayUiSettings.iconScaleRange,
+        0.05,
+        (v) => s.copyWith(iconScale: v),
+        displayScale: 100,
+        unit: '%',
+      ),
+    ),
+    _Setting(
+      page: _viewport,
+      group: 'Drawing',
+      label: 'Icons behind things',
+      hint:
+          'What an icon in a 3-D scene does when a wall or anything else '
+          'stands in front of it.',
+      keywords: 'icons markers behind occluded hidden x-ray gizmo 3d',
+      isDefault: s.iconsBehind == d.iconsBehind,
+      reset: (s) => s.copyWith(iconsBehind: d.iconsBehind),
+      control: EditorSegmented<IconsBehind>(
+        value: s.iconsBehind,
+        options: [for (final b in IconsBehind.values) (b, b.label)],
+        tooltips: {for (final b in IconsBehind.values) b: b.description},
+        accent: accent,
+        onChanged: (b) => _save(s.copyWith(iconsBehind: b)),
+      ),
+    ),
+    _toggleSetting(
+      s,
+      page: _viewport,
+      group: 'Drawing',
+      label: 'Outline every collider in 3-D',
+      hint:
+          'Off, only the colliders of what is selected are outlined. The '
+          'Collision view shows them all either way.',
+      keywords: 'colliders collision shapes physics gizmos 3d',
+      value: s.allColliders3D,
+      apply: (v) => s.copyWith(allColliders3D: v),
+    ),
+    _Setting(
+      page: _viewport,
+      group: 'Drawing',
       label: 'Selection colour',
       hint:
           'The outline round what is selected, in the viewport and the '

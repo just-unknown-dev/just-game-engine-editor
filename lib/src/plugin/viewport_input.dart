@@ -10,6 +10,7 @@ import '../level_designer/level_designer_session.dart';
 import '../viewport/gizmos/gizmo_3d_painter.dart';
 import '../viewport/gizmos/gizmo_2d_painter.dart';
 import '../viewport/gizmos/gizmo_drag_solver.dart';
+import '../viewport/gizmos/marker_painter.dart';
 import '../viewport/gizmos/gizmo_3d_drag_solver.dart';
 import '../viewport/translate_3d_snaps.dart';
 
@@ -35,6 +36,9 @@ class ViewportInput {
     this.handles,
     this.handleDrags,
     this.commitTransform,
+    this.handlesShown,
+    this.iconAt,
+    this.selectInHand,
     Gizmo2DHitTester? hitTester,
     GizmoDragSolver? dragSolver,
     Gizmo2DHitTester? hitTester3D,
@@ -58,6 +62,16 @@ class ViewportInput {
           pivot: gizmoPivot,
         );
   }
+
+  /// Whether the selection's gizmo is drawn: it always is when not given.
+  final bool Function()? handlesShown;
+
+  /// The icon drawn under a point of the viewport, if any.
+  final ViewportIcon? Function(Offset screen)? iconAt;
+
+  /// Whether the Level Designer has its select tool in hand, which leaves
+  /// handles and icons to the viewport.
+  final bool Function()? selectInHand;
 
   /// Everything selected: what a 3-D gizmo drag moves, turns and scales
   /// together. The selected entity alone when null.
@@ -376,6 +390,77 @@ class ViewportInput {
   /// The gizmo handle being dragged, or [GizmoHandle.none].
   GizmoHandle get activeHandle => _activeHandle ?? GizmoHandle.none;
 
+  GizmoHandle _hovered = GizmoHandle.none;
+
+  /// The handle to light up: the one being dragged, else the one under the
+  /// pointer, or [GizmoHandle.none].
+  GizmoHandle get litHandle => _activeHandle ?? _hovered;
+
+  /// The entity whose icon is under the pointer: what a click would select.
+  Entity? get hoveredIcon => _hoveredIcon;
+  Entity? _hoveredIcon;
+
+  /// What the drag of a 3-D gizmo has done so far; null with none under way.
+  GizmoDragMeasure? get dragMeasure {
+    final solver = _solver;
+    return solver is Gizmo3DDragSolver && _dragEntities.isNotEmpty
+        ? solver.measure
+        : null;
+  }
+
+  /// The handle of the selection's gizmo under [screen], if it is drawn.
+  GizmoHandle _handleAt(Offset screen, EditorView camera) {
+    final selected = sceneState.selectedEntity.value;
+    if (selected == null || !(handlesShown?.call() ?? true)) {
+      return GizmoHandle.none;
+    }
+    final handle = _hitTesterFor(camera)
+        .hitTest(
+          screen,
+          selected,
+          const [],
+          camera,
+          canvasSize,
+          mode: transformMode?.call() ?? TransformMode.all,
+          allows: transformModes?.call(),
+        )
+        .handle;
+    return handle == GizmoHandle.body ? GizmoHandle.none : handle;
+  }
+
+  /// The icon of a 3-D view under [screen] that a click would take: one of
+  /// something that can be picked. One behind something is taken only where
+  /// nothing else is ([behind]).
+  Entity? _iconAt(Offset screen, EditorView camera, {bool behind = false}) {
+    if (camera.isPlanar) return null;
+    final icon = iconAt?.call(screen);
+    if (icon == null || icon.inSight == behind) return null;
+    final entity = icon.entity;
+    return entity.isActive && (isPickable?.call(entity) ?? true)
+        ? entity
+        : null;
+  }
+
+  void _hover(Offset screen, EditorView camera) {
+    _hovered = _collider != null ? GizmoHandle.none : _handleAt(screen, camera);
+    _hoveredIcon =
+        _hovered == GizmoHandle.none && (selectInHand?.call() ?? true)
+        ? _iconAt(screen, camera)
+        : null;
+  }
+
+  /// What a press at [screen] is on: [hit], unless an icon lies over it, or
+  /// it hit nothing and an icon behind something is there.
+  GizmoHitResult _orIcon(GizmoHitResult hit, Offset screen, EditorView view) {
+    final onHandle =
+        hit.handle != GizmoHandle.none && hit.handle != GizmoHandle.body;
+    if (onHandle) return hit;
+    final icon =
+        _iconAt(screen, view) ??
+        (hit.isNone ? _iconAt(screen, view, behind: true) : null);
+    return icon == null ? hit : GizmoHitResult(GizmoHandle.body, icon);
+  }
+
   /// What a pick may find. In 3-D the picker itself asks what may be
   /// picked, only of what is under the pointer: all of it is handed over.
   List<Entity> _candidates(EditorView view) {
@@ -401,7 +486,7 @@ class ViewportInput {
       camera,
       canvasSize,
     );
-    return hit.entity;
+    return _orIcon(hit, localPosition, camera).entity;
   }
 
   /// Turns a point on the canvas into a point in the level.
@@ -420,6 +505,9 @@ class ViewportInput {
   bool onPointerDown(PointerDownEvent event) {
     if (!isActive()) return false;
     if (canvasSize == Size.zero) return false;
+    // Lit until the pointer is seen without a button again: a look would
+    // carry the icon away under it.
+    _hoveredIcon = null;
     final view = cameraOf()..viewportSize = canvasSize;
     if (view is OrbitFlyEditorView && isAuthoring()) {
       // In 3-D: right-drag looks (a click without a drag opens the menu),
@@ -513,20 +601,28 @@ class ViewportInput {
         _activeHandle = null;
         return true;
       }
+      // In space the select tool starts a marquee over bare sky: not where
+      // a handle or an icon is, which are the viewport's.
+      final ours =
+          !camera.isPlanar &&
+          (selectInHand?.call() ?? false) &&
+          (_handleAt(event.localPosition, camera) != GizmoHandle.none ||
+              _iconAt(event.localPosition, camera) != null);
       final worldPoint = camera.screenToWorld(event.localPosition);
-      if (designer.onPointerDown(
-        worldPoint,
-        gridSize(),
-        screen: event.localPosition,
-        canvasSize: canvasSize,
-        time: event.timeStamp,
-      )) {
+      if (!ours &&
+          designer.onPointerDown(
+            worldPoint,
+            gridSize(),
+            screen: event.localPosition,
+            canvasSize: canvasSize,
+            time: event.timeStamp,
+          )) {
         _activeHandle = null;
         return true;
       }
     }
 
-    final hit = _hitTesterFor(camera).hitTest(
+    var hit = _hitTesterFor(camera).hitTest(
       event.localPosition,
       // While a collider is edited the gizmo is not there to take hold of.
       collider != null ? null : sceneState.selectedEntity.value,
@@ -536,6 +632,8 @@ class ViewportInput {
       mode: transformMode?.call() ?? TransformMode.all,
       allows: transformModes?.call(),
     );
+
+    if (collider == null) hit = _orIcon(hit, event.localPosition, camera);
 
     // A press on the entity whose collider is edited leaves it where it is.
     if (collider != null && collider.isEditing(hit.entity)) {
@@ -577,8 +675,9 @@ class ViewportInput {
     return true;
   }
 
-  /// The pointer moved over the canvas with no button down: the Level
-  /// Designer's tool may show what a click would do.
+  /// The pointer moved over the canvas with no button down: the handle or
+  /// the icon under it lights up, and the Level Designer's tool may show
+  /// what a click would do.
   void onPointerHover(PointerHoverEvent event) {
     if (!isActive() || canvasSize == Size.zero || !isAuthoring()) return;
     final collider = _collider;
@@ -588,6 +687,7 @@ class ViewportInput {
         cameraOf()..viewportSize = canvasSize,
       );
     }
+    _hover(event.localPosition, cameraOf()..viewportSize = canvasSize);
     final designer = designerOf();
     if (designer == null || designer.hasActiveGesture) return;
     final camera = cameraOf()..viewportSize = canvasSize;
@@ -600,7 +700,11 @@ class ViewportInput {
   }
 
   /// The pointer left the canvas.
-  void onPointerExit() => designerOf()?.onPointerExit();
+  void onPointerExit() {
+    _hovered = GizmoHandle.none;
+    _hoveredIcon = null;
+    designerOf()?.onPointerExit();
+  }
 
   void onPointerMove(PointerMoveEvent event) {
     final drags = handleDrags;

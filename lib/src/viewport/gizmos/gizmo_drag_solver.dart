@@ -206,6 +206,7 @@ class Gizmo2DDragSolver implements GizmoDragSolver {
       case GizmoHandle.translateYZ:
       case GizmoHandle.scaleUniform:
       case GizmoHandle.rotateView:
+      case GizmoHandle.translateView:
       case GizmoHandle.body:
       case GizmoHandle.none:
         break;

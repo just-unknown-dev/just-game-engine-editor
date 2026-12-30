@@ -264,6 +264,72 @@ void main() {
       await stop(tester);
     });
 
+    testWidgets('the menu turns off one kind of icon, and says how icons and '
+        'colliders are drawn', (tester) async {
+      if (!kDebugMode) return;
+      await start(tester);
+      plugin.engine.world.createEntityWithComponents([
+        TransformComponent(),
+        VirtualCameraComponent(),
+      ], name: 'Camera');
+      await tester.tap(gizmoButton(), buttons: kSecondaryButton);
+      await tester.pump();
+      OverlayUiSettings settings() => plugin.scope.prefs.settings.value;
+      // Only the kinds the scene has.
+      expect(find.text('Cameras'), findsOneWidget);
+      expect(find.text('Spawn points'), findsNothing);
+      await tester.tap(find.text('Cameras'));
+      await tester.pump();
+      await tester.pump();
+      expect(settings().hiddenIcons, {'camera'});
+      expect(plugin.showsGizmo(GizmoKind.icons), isTrue, reason: 'the others');
+      await tester.tap(find.text('All kinds'));
+      await tester.pump();
+      await tester.pump();
+      expect(settings().hiddenIcons, isEmpty);
+      // What stands behind something is a thing of space.
+      expect(find.text('Icon size'), findsOneWidget);
+      expect(find.text('Behind'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      plugin.sceneState.openScene(
+        EditorScene(name: 'space', mode: SceneMode.threeD),
+      );
+      await tester.pump();
+      await tester.tap(gizmoButton(), buttons: kSecondaryButton);
+      await tester.pump();
+      await tester.tap(find.text('Hidden'));
+      await tester.pump();
+      await tester.pump();
+      expect(settings().iconsBehind, IconsBehind.hidden);
+      await tester.tap(find.text('Every collider'));
+      await tester.pump();
+      await tester.pump();
+      expect(settings().allColliders3D, isTrue);
+      await stop(tester);
+    });
+
+    testWidgets('in a low window the menu scrolls', (tester) async {
+      if (!kDebugMode) return;
+      await start(tester);
+      tester.view.physicalSize = const Size(1400, 420);
+      await tester.pump();
+      await tester.tap(gizmoButton(), buttons: kSecondaryButton);
+      await tester.pump();
+      final menu = tester.getRect(find.byType(GizmoMenu));
+      expect(menu.top, greaterThanOrEqualTo(0));
+      expect(
+        tester.getRect(find.text('Every mode')).bottom,
+        lessThanOrEqualTo(menu.bottom),
+        reason: 'its foot stays',
+      );
+      await tester.ensureVisible(find.text('Icon size'));
+      await tester.pump();
+      expect(menu.contains(tester.getCenter(find.text('Icon size'))), isTrue);
+      await stop(tester);
+    });
+
     testWidgets('Esc puts the step row and the gizmo menu away, and only '
         'that: the selection stays', (tester) async {
       if (!kDebugMode) return;

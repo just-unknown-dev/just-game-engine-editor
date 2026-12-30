@@ -83,6 +83,9 @@ abstract final class GizmoConstants {
   /// The rotate ring, arc and knob.
   static const Color colRot = Color(0xFFFFD660);
 
+  /// A handle under the pointer, or being dragged.
+  static const Color colActive = Color(0xFFFFD43B);
+
   /// The corner scale handles.
   static const Color colScale = Color(0xFFCCCCCC);
 

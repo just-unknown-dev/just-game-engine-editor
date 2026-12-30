@@ -274,6 +274,39 @@ void main() {
       expect(entity.getComponent<TransformComponent>()!.position.x, closeTo(2, 1e-3));
       expect(commits, hasLength(1));
     });
+
+    test('a handle over the sky is taken hold of, not a marquee begun', () {
+      // From the ground, looking up: nothing is behind the box.
+      final view = _above()
+        ..pivot.setValues(0, -30, 0)
+        ..pitch = 0.5
+        ..sync();
+      final scope = _scope();
+      final session = _open(scope, view: view);
+      final entity = scope.world.createEntityWithComponents([
+        TransformComponent(position: Vector3(0, -30, 0)),
+      ], name: 'balloon');
+      scope.sceneState.selectEntity(entity);
+      final input = ViewportInput(
+        world: () => scope.world,
+        sceneState: scope.sceneState,
+        camera: () => view,
+        designer: () => session,
+        gridSize: () => 32,
+        isActive: () => true,
+        isAuthoring: () => true,
+        transformMode: () => TransformMode.move,
+        selectInHand: () => true,
+        commitTransform: scope.history.pushApplied,
+      )..updateCanvasSize(const Size(200, 200));
+      final from = Gizmo3DPainter.of(entity, view)!.tips[0]!;
+      input
+        ..onPointerDown(PointerDownEvent(position: from))
+        ..onPointerMove(PointerMoveEvent(position: from + const Offset(30, 0)))
+        ..onPointerUp(PointerUpEvent(position: from + const Offset(30, 0)));
+      expect(entity.getComponent<TransformComponent>()!.position.x.abs(), greaterThan(0.1));
+      expect(scope.sceneState.selectedEntity.value, entity);
+    });
   });
 
   group('the shapes', () {

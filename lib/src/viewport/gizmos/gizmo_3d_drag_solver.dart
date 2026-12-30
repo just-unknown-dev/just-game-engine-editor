@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 import 'package:just_game_engine/just_game_engine.dart';
 
@@ -11,6 +12,7 @@ import 'gizmo_drag_solver.dart';
 ///
 /// - Moving along an axis follows the point on the axis nearest the
 ///   pointer's ray; in a plane, where the ray meets the plane.
+///   [GizmoHandle.translateView] moves in the plane that faces the viewer.
 /// - Turning about an axis follows the angle the pointer sweeps in the
 ///   ring's plane; [GizmoHandle.rotateView] turns about the way the view
 ///   looks, by the angle swept on screen.
@@ -51,6 +53,30 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
   final Ray3D _startRay = Ray3D();
   final List<_Start> _targets = [];
 
+  // What the drag has done so far, for [measure].
+  final Vector3 _moved = Vector3.zero();
+  double _angle = 0, _factor = 1;
+  Vector3? _turnAxis, _turnFrom;
+  GizmoHandle _handle = GizmoHandle.none;
+
+  /// What the drag has done so far; null before it has done anything.
+  GizmoDragMeasure? get measure =>
+      _axes.isEmpty || _targets.isEmpty || _handle == GizmoHandle.none
+      ? null
+      : GizmoDragMeasure(
+          handle: _handle,
+          from: Vector3.copy(_pivot),
+          axes: _axes,
+          moved: Vector3.copy(_moved),
+          angle: _angle,
+          turnAxis: _turnAxis,
+          turnFrom: _turnFrom,
+          factor: _factor,
+          step: sceneState.gridSnappingEnabled.value
+              ? sceneState.rotationStep
+              : 0,
+        );
+
   /// The pivot the drag turns and scales about.
   Vector3 get pivot => Vector3.copy(_pivot);
 
@@ -82,6 +108,11 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
     _rotation.setFrom(_targets.first.rotation);
     _screen = screen;
     exact = null;
+    _moved.setZero();
+    _angle = 0;
+    _factor = 1;
+    _turnAxis = _turnFrom = null;
+    _handle = GizmoHandle.none;
     _axes = [Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, 1)];
     if (sceneState.localGizmo) {
       for (final a in _axes) {
@@ -110,6 +141,8 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
       case GizmoOp.translate:
         var delta = axes.length == 1
             ? _alongAxis(axes.single)
+            : handle == GizmoHandle.translateView
+            ? _acrossView(view)
             : _inPlane(axes, constrain);
         if (delta == null) return;
         // Snapping to surfaces, corners and boxes — but not over a value
@@ -130,6 +163,7 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
         for (final t in _targets) {
           sceneState.setPosition3(t.entity, t.position + delta);
         }
+        _moved.setFrom(delta);
       case GizmoOp.rotate:
         final turn = handle == GizmoHandle.rotateView
             ? _turnedOnScreen(view, screen)
@@ -178,13 +212,24 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
             sceneState.setPosition3(t.entity, _pivot + v);
           }
         }
+        final first = _targets.first,
+            now = first.entity.getComponent<TransformComponent>()!.scale;
+        double grown(double before, double after) =>
+            before.abs() < 1e-9 ? ratio : after / before;
+        _factor = switch (axis) {
+          1 => grown(first.scale.y, now.y),
+          2 => grown(first.scale.z, now.z),
+          _ => grown(first.scale.x, now.x),
+        };
       case GizmoOp.none:
         break;
     }
+    _handle = handle;
   }
 
   @override
   void end() {
+    _handle = GizmoHandle.none;
     _axes = const [];
     _targets.clear();
     exact = null;
@@ -221,12 +266,31 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
     return a * da + b * db;
   }
 
+  /// The move in the plane through the pivot that faces the viewer, each
+  /// axis snapped on its own.
+  Vector3? _acrossView(EditorView view) {
+    final centre = view.projectToScreen(_pivot);
+    if (centre == null) return null;
+    final normal = Vector3.copy(view.screenToRay(centre).direction)
+      ..normalize();
+    final h0 = _hitPlane(_startRay, normal), h1 = _hitPlane(_ray, normal);
+    if (h0 == null || h1 == null) return null;
+    final delta = h1 - h0, out = Vector3.zero();
+    for (final a in _axes) {
+      out.add(a * sceneState.snapLength(delta.dot(a)));
+    }
+    return out;
+  }
+
   /// The turn about axis [i] the pointer has made: the angle it swept in
   /// the ring's plane; [exact] degrees when typed.
   Quaternion? _turned(int i, EditorView view, Offset screen) {
     final a = _axes[i];
     final typed = exact;
     double angle;
+    _turnAxis = a;
+    final held = _hitPlane(_startRay, a);
+    if (held != null) _turnFrom = (held - _pivot)..normalize();
     if (typed != null) {
       angle = typed * math.pi / 180;
     } else {
@@ -243,6 +307,7 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
       }
       angle = sceneState.snapRotation(angle);
     }
+    _angle = angle;
     return Quaternion.axisAngle(a, angle);
   }
 
@@ -254,6 +319,9 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
     // The way the view looks: from the eye through the pivot.
     final through = view.screenToRay(centre);
     final axis = Vector3.copy(through.direction)..normalize();
+    _turnAxis = axis;
+    final held = _hitPlane(_startRay, axis);
+    if (held != null) _turnFrom = (held - _pivot)..normalize();
     final typed = exact;
     double angle;
     if (typed != null) {
@@ -264,6 +332,7 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
         math.atan2(s1.dy, s1.dx) - math.atan2(s0.dy, s0.dx),
       );
     }
+    _angle = angle;
     return Quaternion.axisAngle(axis, angle);
   }
 
@@ -306,6 +375,71 @@ class Gizmo3DDragSolver implements GizmoDragSolver {
     final denom = a * c - b * b;
     if (denom.abs() < 1e-12) return null;
     return (b * e - c * d) / denom;
+  }
+}
+
+/// What a drag of a 3-D gizmo has done so far: what is written and drawn
+/// beside it while it lasts.
+@immutable
+final class GizmoDragMeasure {
+  /// What a drag of [handle] from [from] has done.
+  const GizmoDragMeasure({
+    required this.handle,
+    required this.from,
+    required this.axes,
+    required this.moved,
+    required this.angle,
+    required this.turnAxis,
+    required this.turnFrom,
+    required this.factor,
+    required this.step,
+  });
+
+  /// The handle dragged.
+  final GizmoHandle handle;
+
+  /// Where the gizmo was when the drag began.
+  final Vector3 from;
+
+  /// The axes it goes along, as they were then.
+  final List<Vector3> axes;
+
+  /// How far it has moved.
+  final Vector3 moved;
+
+  /// How far it has turned, in radians, about [turnAxis], and from where:
+  /// the way to where the ring was taken hold of.
+  final double angle;
+  final Vector3? turnAxis, turnFrom;
+
+  /// How many times bigger it has got.
+  final double factor;
+
+  /// What a turn snaps in, in radians; 0 while it does not.
+  final double step;
+
+  /// It in words: `X +1.25 m`, `+45°`, `×1.50`.
+  String get label => switch (handle.op) {
+    GizmoOp.translate => _moves(),
+    GizmoOp.rotate => '${_signed(angle * 180 / math.pi, 1)}°',
+    GizmoOp.scale => '×${factor.toStringAsFixed(2)}',
+    GizmoOp.none => '',
+  };
+
+  String _moves() {
+    const names = ['X', 'Y', 'Z'];
+    return '${[for (var i = 0; i < 3; i++)
+      if (handle.uses(1 << i)) '${names[i]} ${_signed(moved.dot(axes[i]), 2)}'].join('  ')} m';
+  }
+
+  /// [value] with its sign and at most [places] decimals, `+0` for none.
+  static String _signed(double value, int places) {
+    var text = value.abs().toStringAsFixed(places);
+    if (places == 1 && text.endsWith('.0')) {
+      text = text.substring(0, text.length - 2);
+    }
+    final none = double.parse(text) == 0;
+    return '${value < 0 && !none ? '\u2212' : '+'}$text';
   }
 }
 

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show AppExitResponse;
+import 'dart:ui' show AppExitResponse, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart'
@@ -16,6 +16,7 @@ import '../physics/physics_2d/collider_2d_edit_session.dart';
 import 'package:just_editor_core/host.dart';
 import 'package:just_game_engine/just_game_engine_3d.dart' as g3;
 import '../physics/physics_3d/collider_3d_overlay.dart';
+import '../viewport/gizmos/icon_sight.dart';
 import '../viewport/selection_pivot.dart';
 import '../viewport/translate_3d_snaps.dart';
 import '../viewport/split_views.dart';
@@ -290,6 +291,17 @@ class JustGameEditorPlugin implements EnginePlugin {
 
   final Gizmo2DPainter _gizmoPainter;
 
+  /// What each 3-D view knows of which icons have something before them.
+  final Expando<IconSight> _iconSights = Expando('iconSights');
+
+  /// What is drawn where, for [_iconSights]: brought up to date once a
+  /// second, as that goes through all that is drawn.
+  g3.AabbTreeSpatialIndex? _drawnIndex;
+  final Stopwatch _drawnIndexAge = Stopwatch();
+
+  // Whether the icons are drawn afresh when a font loads.
+  bool _fontsWatched = false;
+
   bool _isInitialized = false;
 
   /// Whether the editor is open. The overlay follows it.
@@ -406,6 +418,11 @@ class JustGameEditorPlugin implements EnginePlugin {
     // Locked in the tree, or hidden: neither can be picked in the
     // viewport, which is what the padlock is for.
     // Nor can anything the Level Designer has put out of reach.
+    handlesShown: () => shownTransformMode != null,
+    iconAt: (screen) => _gizmoPainter.markers.iconAt(scope.editorView, screen),
+    selectInHand: () =>
+        designer.value == null ||
+        designer.value!.controller.toolId.value == BuiltInTools.select,
     isPickable: (entity) =>
         !scope.view.isLockedIn(entity) &&
         !scope.view.isHiddenIn(entity) &&
@@ -1725,6 +1742,14 @@ class JustGameEditorPlugin implements EnginePlugin {
       }
     }
     _ownSystems.clear();
+    if (_fontsWatched) {
+      PaintingBinding.instance.systemFonts.removeListener(
+        _gizmoPainter.markers.refresh,
+      );
+      _fontsWatched = false;
+    }
+    _drawnIndex = null;
+    _gizmoPainter.markers.dispose();
     _detachDebugger();
     _exitListener?.dispose();
     _exitListener = null;

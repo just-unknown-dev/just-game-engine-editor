@@ -29,9 +29,26 @@
 - `package:just_game_engine_editor/cook.dart` (`ReleaseCook`): cooks a game's models, material maps and sounds for a platform. `just game cook` runs it.
 - **Textures** in a model's import settings: Auto (plain while you work, packed for each platform by `just game cook`), None, ETC2 or BC7. ETC2 and ASTC were listed before and did nothing.
 - Time of day, weather, water, grass and sway (`TimeOfDayComponent`, `WeatherComponent`, `Water3DComponent`, `Grass3DComponent`, `Sway3DComponent`) can be added and set in the inspector, with the next just_game_engine.
+- **Icons and handles that are easier to use**, after how Unity, Unreal Engine and Godot do it.
+  - **Icons** are dark badges with a coloured ring, to be read on a white wall and a night sky alike. In 3-D a click on one selects what it stands for, and the one under the pointer lights up and says its name. They shrink and fade with the distance, and one behind a wall is faint: or drawn all the same, or left out, as **Behind** in the Gizmos menu says.
+  - **The Gizmos menu** (right-click the Gizmos button) turns each kind of icon on and off, and has the icon size. All of it is on the Viewport page of the settings too.
+  - **The 3-D gizmo** lights up the handle under the pointer. While it is dragged, only that handle is drawn, with the line it moves along or the angle it has turned, a tick at every step it snaps in, and how far it has come: `X +1.25 m`, `+45°`, `×1.50`. Its middle, in Move, moves things across the view. Its lines have a dark edge, and the Handle size setting works on it.
+  - The 2-D handle under the pointer lights up too.
+
+### Changed
+
+- **A city can be edited with its icons and outlines on.** In a level of 10,000 entities the editor now takes 6.5 GB and draws 24 frames a second with all of them shown (a debug build, 1920 x 1080). It used to pass 11.9 GB and fill the computer's memory.
+  - Only the icons on the screen are drawn. In 3-D that is the nearest 100 of each kind, the farther ones smaller and fainter, so lamps and crossings no longer hide the level behind them. What is selected keeps its icon at any distance.
+  - Collider outlines off the screen, or too small to make out, are left out, and far curved ones have fewer lines. The trunks of a wood share one outline, where a city's 14,000 trees kept 1.9 million lines.
+  - Lanes, walkways and roads are worked out again only when the view moves: with the view still, all the aids together take about 40% less time a frame.
+- A 3-D view outlines the colliders of what is selected and of its parts, as Unity does. **Every collider** in the Gizmos menu brings the rest back, and the Collision view always shows them all.
+- A handle of the 3-D gizmo that would be hard to use as it is seen is left out: an arrow that points at the viewer, a square seen from its edge, the far side of a ring. The squares stand on the viewer's side.
+- The ground grid of a 3-D view fades out towards its edge, and takes one draw call, where it took about 2,000. All of a frame's icons take one, where each took two or three.
 
 ### Fixed
 
+- In the 3-D Level Designer, a handle over the sky could not be taken hold of: Select drew a marquee.
+- The grid of the Model window and the 3-D material window was drawn over their settings.
 - A scene's loader waits for what the scene spawns as it plays, with the next just_game_engine: pressing Play has a city's cars and people there at once. They loaded only then, and turned up seconds later.
 - The ✕ of the decal, particle, material and model windows asks about unsaved changes. It closed the window and they were lost.
 

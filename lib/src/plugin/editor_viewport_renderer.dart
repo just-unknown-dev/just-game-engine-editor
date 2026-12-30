@@ -73,7 +73,53 @@ extension PluginRendering on JustGameEditorPlugin {
     // fifth time each frame, over panes that show it four times already.
   }
 
-  /// What has been typed during a gizmo drag, beside the gizmo.
+  /// Whether something drawn stands between [eye] and [entity]'s icon at
+  /// [at]. The entity's own shape does not, nor what it is part of or made
+  /// of, nor anything within half a metre of it: a lamp's light sits inside
+  /// its head.
+  bool _standsBefore(Entity entity, Vector3 eye, Vector3 at) {
+    final graphics = engine.services.maybe<g3.Graphics3D>();
+    if (graphics == null || !graphics.isStarted) return false;
+    final way = at - eye;
+    final far = way.length - 0.5;
+    if (far <= 0) return false;
+    way.normalize();
+    final ray = Ray3D.originDirection(eye, way);
+    final own = {entity.id};
+    var parent = entity.getComponent<ParentComponent>()?.parentId;
+    while (parent != null && own.add(parent)) {
+      parent = engine.world
+          .getEntity(parent)
+          ?.getComponent<ParentComponent>()
+          ?.parentId;
+    }
+    own.addAll(entity.getComponent<ChildrenComponent>()?.childIds ?? const []);
+    final tests = scope.pickTests;
+    var index = _drawnIndex;
+    if (index == null || _drawnIndexAge.elapsedMilliseconds > 1000) {
+      index = _drawnIndex = graphics.sceneRenderer.spatial;
+      _drawnIndexAge
+        ..reset()
+        ..start();
+    }
+    return index.raycast(
+          ray,
+          maxDistance: far,
+          where: (e) => e.isAlive && !own.contains(e.id) && _isDrawn(e),
+          hit: (e, enter) {
+            for (final test in tests) {
+              final distance = test.distanceTo(e, ray);
+              if (distance != null) return distance < far ? distance : null;
+            }
+            // Of no known shape: its box says nothing sure.
+            return null;
+          },
+        ) !=
+        null;
+  }
+
+  /// What has been typed during a gizmo drag, or how far it has come,
+  /// beside the gizmo.
   void _paintTyped(Canvas canvas, Offset at, String text) {
     final label = TextPainter(
       text: TextSpan(
@@ -202,25 +248,6 @@ extension PluginRendering on JustGameEditorPlugin {
       );
     }
 
-    // Cameras, spawn points and whatever else a module marks.
-    final icons = showsGizmo(GizmoKind.icons);
-    for (final marker in icons ? scope.markers : const <EditorMarker>[]) {
-      final where = marker.where;
-      _gizmoPainter.paintMarkers(
-        canvas,
-        marker,
-        [
-          for (final e in engine.world.query([
-            TransformComponent,
-            ...marker.components,
-          ]))
-            if (_gizmosShownFor(e) && (where == null || where(e))) e,
-        ],
-        camera,
-        size,
-      );
-    }
-
     // What the modules draw over the level: a light's reach, a frustum.
     // The 3-D Collision view mode is for its colliders, gizmos or not.
     if (scope.viewportOverlays.isNotEmpty) {
@@ -239,6 +266,9 @@ extension PluginRendering on JustGameEditorPlugin {
           scope.designer3D.viewMode.value == View3DMode.collision;
       for (final overlay in scope.viewportOverlays) {
         final forced = collisionView && overlay is Collider3DOverlay;
+        if (overlay is Collider3DOverlay) {
+          overlay.all = collisionView || ViewportLook.allColliders3D;
+        }
         if (!forced &&
             (!showsGizmo(overlay.gizmoKind) || hidden.contains(overlay.id))) {
           continue;
@@ -246,6 +276,34 @@ extension PluginRendering on JustGameEditorPlugin {
         if (!overlay.dimensions.allows(sceneState.editingMode)) continue;
         overlay.paint(overlayContext);
       }
+    }
+
+    // Cameras, spawn points and whatever else a module marks: over the
+    // modules' lines, which a city has enough of to hide an icon's name.
+    final markers = _gizmoPainter.markers;
+    if (showsGizmo(GizmoKind.icons)) {
+      if (!_fontsWatched) {
+        _fontsWatched = true;
+        PaintingBinding.instance.systemFonts.addListener(markers.refresh);
+      }
+      markers.paint(
+        canvas,
+        scope.markers,
+        (marker) =>
+            engine.world.query([TransformComponent, ...marker.components]),
+        camera,
+        size,
+        isShown: _gizmosShownFor,
+        isSelected: (entity) =>
+            sceneState.selectedEntity.value?.id == entity.id ||
+            sceneState.isInMultiSelection(entity.id),
+        hovered: isAuthoring.value ? viewport.hoveredIcon : null,
+        sight: flat ? null : _iconSights[camera] ??= IconSight(_standsBefore),
+        resolution:
+            PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1,
+      );
+    } else {
+      markers.clear(camera);
     }
 
     // The points of the selection that can be dragged.
@@ -339,9 +397,16 @@ extension PluginRendering on JustGameEditorPlugin {
         pivot: viewport.gizmoPivot(),
       );
       if (gizmo != null) {
-        paintGizmo3D(canvas, gizmo, mode: mode, active: viewport.activeHandle);
-        final typed = viewport.typedLabel;
-        if (typed != null) _paintTyped(canvas, gizmo.origin, typed);
+        final drag = viewport.dragMeasure;
+        paintGizmo3D(
+          canvas,
+          gizmo,
+          mode: mode,
+          active: viewport.litHandle,
+          drag: drag,
+        );
+        final amount = viewport.typedLabel ?? drag?.label;
+        if (amount != null) _paintTyped(canvas, gizmo.origin, amount);
       }
       return;
     }
@@ -353,6 +418,7 @@ extension PluginRendering on JustGameEditorPlugin {
       mode: mode,
       allows: transformModesAvailable,
       outline: outline,
+      active: viewport.litHandle,
     );
   }
 }
