@@ -39,6 +39,7 @@ For just_game_engine 2.3.0.
 
 ### Changed
 
+- The Asset Store installs kits that bring 3-D models and characters (just_asset_store 0.4.1).
 - **A city can be edited with its icons and outlines on.** In a level of 10,000 entities the editor now takes 6.5 GB and draws 24 frames a second with all of them shown (a debug build, 1920 x 1080). It used to pass 11.9 GB and fill the computer's memory.
   - Only the icons on the screen are drawn. In 3-D that is the nearest 100 of each kind, the farther ones smaller and fainter, so lamps and crossings no longer hide the level behind them. What is selected keeps its icon at any distance.
   - Collider outlines off the screen, or too small to make out, are left out, and far curved ones have fewer lines. The trunks of a wood share one outline, where a city's 14,000 trees kept 1.9 million lines.
