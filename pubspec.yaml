@@ -1,6 +1,6 @@
 name: just_game_engine_editor
 description: "A level editor that runs inside your just_game_engine game while you develop it: scenes, inspector, 2D and 3D level design, timelines, tilesets, materials, an Asset Store."
-version: 0.2.1
+version: 0.2.2
 homepage: https://justunknown.com
 repository: https://github.com/just-unknown-dev/just-game-engine-editor
 issue_tracker: https://github.com/just-unknown-dev/just-game-engine-editor/issues
@@ -12,26 +12,26 @@ topics:
   - game
 
 screenshots:
-  - description: "The editor over a 2D level: scene tree, inspector, transform gizmo, a live preview of the game camera and the Assets dock."
-    path: assets/screenshots/editor_2d_scene.png
-  - description: "A 3D scene: the orbit view, the 3D gizmo, level aids, the game camera's preview and materials pictured in the Assets dock."
-    path: assets/screenshots/editor_3d_scene.png
-  - description: "The Level Designer: a tile stamp over the Level Map, the map's layers, the tileset palette, the tool strip and the minimap."
-    path: assets/screenshots/editor_2d_level_designer.png
-  - description: "The 3D Level Designer in four views with the World Builder kit: prefabs, view modes, materials and groups."
-    path: assets/screenshots/editor_3d_level_designer.png
-  - description: "The Timeline dock: curves for a barrel's roll, hop, spin and squash, and its motion path drawn in the level."
-    path: assets/screenshots/editor_timeline.png
-  - description: "Physics: a collider edited with handles in the viewport, the rigid body's card, and named collision layers with their grid."
-    path: assets/screenshots/editor_physics.png
-  - description: "Play-testing in place: the game runs inside the editor and the Profiler times each system; Stop puts the level back."
-    path: assets/screenshots/editor_play_test.png
-  - description: "The 2D Material window: the cave's normal-mapped rock under a light you drag, its effect card and the light's settings."
-    path: assets/screenshots/editor_2d_material.png
-  - description: "The 3D Material window: a polished variant of the arena panel on a ball, lit by the open scene's own sky."
-    path: assets/screenshots/editor_3d_material.png
-  - description: "Settings, searchable: appearance, accessibility (text size, contrast, colour-blind safe colours), keys and more."
-    path: assets/screenshots/editor_settings.png
+  - description: "A 3D scene: gizmo, icons for lights, sounds and cameras, the game camera in a corner, scene tree, inspector and Assets dock."
+    path: assets/screenshots/editor_3d_scene.webp
+  - description: "A 2D level at night: a coin picked in the scene tree, moved with the gizmo, inside the game camera's frame."
+    path: assets/screenshots/editor_2d_scene.webp
+  - description: "A city of 10,000 entities: a street lamp and the reach of its light, and the menu of icons and gizmos."
+    path: assets/screenshots/editor_3d_city.webp
+  - description: "A 2D cave with normal-mapped rock and its lanterns' light."
+    path: assets/screenshots/editor_2d_lights.webp
+  - description: "The 3D Level Designer: shapes and prefabs to place, view modes, groups and arrays."
+    path: assets/screenshots/editor_3d_level_designer.webp
+  - description: "A soldier's behaviour tree while the game plays, what it is doing lit up (just_ai_editor)."
+    path: assets/screenshots/editor_behaviour_tree.webp
+  - description: "The Profiler during a play-test: a frame's time, piece by piece."
+    path: assets/screenshots/editor_profiler.webp
+  - description: "Sprite Studio: a pixel-art character with its frames and palette (just_sprite_editor)."
+    path: assets/screenshots/editor_sprite_studio.webp
+  - description: "Input actions on a drawn keyboard and mouse (just_input_editor)."
+    path: assets/screenshots/editor_input_actions.webp
+  - description: "The particle editor: an explosion made of six emitters."
+    path: assets/screenshots/editor_particles.webp
 
 # Declared, so pub.dev does not infer platforms from dependencies. The
 # package compiles everywhere Flutter does (web and wasm too); it edits a
@@ -54,11 +54,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  just_game_engine: ^2.2.0
-  just_editor_core: ^0.2.0
+  just_game_engine: ^2.3.0
+  just_editor_core: ^0.2.1
   # The editor's heartbeat file (EditorHeartbeat), which `just` reads to
   # know the editor has the project open: one contract for both.
-  just_game_engine_formats: ^0.4.1
+  just_game_engine_formats: ^0.4.2
   just_tiled: ^0.5.0
   just_signals: ^2.0.0
   just_debugger: ^0.1.0
@@ -69,7 +69,7 @@ dependencies:
   # The renderer itself, past what the engine's 3-D library shows a game:
   # model cooking and glTF import, thumbnails and previews drawn into
   # views of their own (and, in the tests, GPU checks and pixel reads).
-  just_graphics_engine: ^0.2.0
+  just_graphics_engine: ^0.3.0
 
 dev_dependencies:
   just_colours: ^0.2.0

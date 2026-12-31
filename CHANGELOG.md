@@ -1,34 +1,36 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
+
+For just_game_engine 2.3.0.
 
 ### Added
 
 - **Your AI assistant in the editor.** Claude Code, Copilot or Codex, given the game with `just game mcp`, sees the open level and changes it: entities, components, fields, play-test and save. Each change is an undo step with the assistant's name in the History dock, and is checked as the inspector checks one. Off until switched on in Settings under **AI assistants**; it listens on this computer only, needs a secret made for each run, and the status bar says who is connected. Needs the next just_game_engine_cli.
 - **A game's own rules for it**: a module's `assistantRules` refuse a change that breaks one, or that makes a level too big, and can give the assistant tools of the game's own.
-- **A Profiler that says what a frame's time goes on**, with the next just_game_engine:
+- **A Profiler that says what a frame's time goes on**:
   - **Systems** lists every system and piece of the drawing with its last, average and longest time, and its share. **Flame** shows one frame piece within piece, zoomed with the wheel. A graph of the last frames marks those over the 60 or 30 fps budget; a press on one shows it.
   - **Memory** lists the models, textures, materials and sounds held, the largest first, by pool or by name.
   - **GPU** measures what the picture's parts (shadows, lamps, sky, water, each effect) cost, by drawing it without each in turn, and says how far off the figures may be.
   - Recordings are saved, opened again and compared: **Compare** lists what became slower or quicker, the largest change first.
   - **A game running elsewhere** is shown the same way: a debug or profile build on this computer or on a phone. The one started with `just game run` is found by itself; any other by the address `flutter run` prints.
-- **The look of a 3-D level**, with the next just_game_engine:
+- **The look of a 3-D level**:
   - The Add menu has **Lights** (sun, point, spot, picture volume) and **Outdoors** (sky, time of day, weather, sea, lake, grass).
   - A Time of day's hour is dragged along a strip of its day, with sunrise, noon, sunset and midnight to press. The weather is chosen by its picture. A light's colour has the colours of real lamps and skies. A post-process volume has looks to start from: warm film, cold, vivid, bleak, noir, old photo, dream.
   - A light's range, a spot's cone, a picture volume's box, a lake's and a field of grass's sides are dragged in the viewport, and a selected volume, lake or field is outlined.
   - Weather, wind and water move while the level is edited. They stood still until Play.
   - Notes say which of two skies or times of day is used, and that a time of day brings its own sun.
 - **Several entities edited together.** With more than one selected, the inspector shows what they share, and a change is made on all of them as one undo step. Where they differ, a mark says so; press it to give all of them the first one's value. Components can be added to and removed from all of them, and all switched on or off.
-- **Bake Map** on a World Map's card: pictures the level from above, 2-D or 3-D, into `assets/maps/`, for the next just_game_engine's `MiniMap` and `WorldMapView`. What moves by itself, and what is tagged `off_map`, is left out; a height cuts the roofs away. `WorldMapBaker` does it from code.
-- Mission triggers, map markers and saved games' components can be added and set in the inspector, with the next just_game_engine.
-- **Casts shadows** on a point or spot light, in the inspector (`Light3DComponent.castShadows`, with the next just_game_engine).
-- **Glow at night** on a 3-D material: a lit window or a street lamp glows only when the scene's time of day is dark (`Material3DFile.glowsAtNight`, with the next just_game_engine_formats).
+- **Bake Map** on a World Map's card: pictures the level from above, 2-D or 3-D, into `assets/maps/`, for the engine's `MiniMap` and `WorldMapView`. What moves by itself, and what is tagged `off_map`, is left out; a height cuts the roofs away. `WorldMapBaker` does it from code.
+- Mission triggers, map markers and saved games' components can be added and set in the inspector.
+- **Casts shadows** on a point or spot light, in the inspector (`Light3DComponent.castShadows`).
+- **Glow at night** on a 3-D material: a lit window or a street lamp glows only when the scene's time of day is dark (`Material3DFile.glowsAtNight`).
 - **Import settings for textures and sounds**, from a file's menu in the Assets dock (a sound's also by opening it). `just game build --cook` goes by them; the files themselves stay as they are.
   - A picture 3-D materials use: its largest side, and Auto, None, ETC2 or BC7. It is shown as it ships on phones, on Macs, and on Windows and the web, beside the file, with its GPU memory and file size and the materials that use it.
   - A `.wav`: one channel, fewer samples a second, silence cut off at the ends. Its waveform is drawn and it is played, as the file or as it ships. Other sounds are played and ship as they are.
 - `package:just_game_engine_editor/cook.dart` (`ReleaseCook`): cooks a game's models, material maps and sounds for a platform. `just game cook` runs it.
 - **Textures** in a model's import settings: Auto (plain while you work, packed for each platform by `just game cook`), None, ETC2 or BC7. ETC2 and ASTC were listed before and did nothing.
-- Time of day, weather, water, grass and sway (`TimeOfDayComponent`, `WeatherComponent`, `Water3DComponent`, `Grass3DComponent`, `Sway3DComponent`) can be added and set in the inspector, with the next just_game_engine.
+- Time of day, weather, water, grass and sway (`TimeOfDayComponent`, `WeatherComponent`, `Water3DComponent`, `Grass3DComponent`, `Sway3DComponent`) can be added and set in the inspector.
 - **Icons and handles that are easier to use**, after how Unity, Unreal Engine and Godot do it.
   - **Icons** are dark badges with a coloured ring, to be read on a white wall and a night sky alike. In 3-D a click on one selects what it stands for, and the one under the pointer lights up and says its name. They shrink and fade with the distance, and one behind a wall is faint: or drawn all the same, or left out, as **Behind** in the Gizmos menu says.
   - **The Gizmos menu** (right-click the Gizmos button) turns each kind of icon on and off, and has the icon size. All of it is on the Viewport page of the settings too.
@@ -49,7 +51,7 @@
 
 - In the 3-D Level Designer, a handle over the sky could not be taken hold of: Select drew a marquee.
 - The grid of the Model window and the 3-D material window was drawn over their settings.
-- A scene's loader waits for what the scene spawns as it plays, with the next just_game_engine: pressing Play has a city's cars and people there at once. They loaded only then, and turned up seconds later.
+- A scene's loader waits for what the scene spawns as it plays: pressing Play has a city's cars and people there at once. They loaded only then, and turned up seconds later.
 - The ✕ of the decal, particle, material and model windows asks about unsaved changes. It closed the window and they were lost.
 
 ## 0.2.1

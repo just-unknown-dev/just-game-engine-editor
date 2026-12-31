@@ -6,16 +6,16 @@ Press **F1** to show or hide the editor over the game.
 
 | 2D | 3D |
 |---|---|
-| ![The editor over a 2D level: scene tree, inspector, gizmo, game camera preview and Assets dock](assets/screenshots/editor_2d_scene.png) | ![A 3D scene: orbit view, 3D gizmo, level aids, game camera preview and materials in the Assets dock](assets/screenshots/editor_3d_scene.png) |
-| ![The Level Designer: a tile stamp over the Level Map, its layers, the tileset palette and the tool strip](assets/screenshots/editor_2d_level_designer.png) | ![The 3D Level Designer in four views, with the World Builder kit](assets/screenshots/editor_3d_level_designer.png) |
-| ![The 2D Material window: normal-mapped cave rock under a light, its effect card and the light's settings](assets/screenshots/editor_2d_material.png) | ![The 3D Material window: a material variant on a ball, lit by the scene's sky](assets/screenshots/editor_3d_material.png) |
+| ![A 2D level at night: a coin picked in the scene tree, moved with the gizmo, inside the game camera's frame](assets/screenshots/editor_2d_scene.webp) | ![A 3D scene: gizmo, icons for lights, sounds and cameras, the game camera in a corner, scene tree, inspector and Assets dock](assets/screenshots/editor_3d_scene.webp) |
+| ![A 2D cave with normal-mapped rock and its lanterns' light](assets/screenshots/editor_2d_lights.webp) | ![A city of 10,000 entities: a street lamp and the reach of its light, and the menu of icons and gizmos](assets/screenshots/editor_3d_city.webp) |
+| ![Sprite Studio: a pixel-art character with its frames and palette (just_sprite_editor)](assets/screenshots/editor_sprite_studio.webp) | ![The 3D Level Designer: shapes and prefabs to place, view modes, groups and arrays](assets/screenshots/editor_3d_level_designer.webp) |
 
-| Timeline and physics | Play-testing and settings |
+| Play-testing | Effects and input |
 |---|---|
-| ![The Timeline dock's curves and a motion path drawn in the level](assets/screenshots/editor_timeline.png) | ![A play-test running in the editor, with the Profiler dock](assets/screenshots/editor_play_test.png) |
-| ![A collider edited with handles, the rigid body's card and the Physics Layers dock](assets/screenshots/editor_physics.png) | ![Settings on the Accessibility page](assets/screenshots/editor_settings.png) |
+| ![A soldier's behaviour tree while the game plays, what it is doing lit up (just_ai_editor)](assets/screenshots/editor_behaviour_tree.webp) | ![The particle editor: an explosion made of six emitters](assets/screenshots/editor_particles.webp) |
+| ![The Profiler during a play-test: a frame's time, piece by piece](assets/screenshots/editor_profiler.webp) | ![Input actions on a drawn keyboard and mouse (just_input_editor)](assets/screenshots/editor_input_actions.webp) |
 
-The levels are the templates' showcase scenes: `showcase_2d` and `showcase_2d_cave` (platformer) and `showcase_3d` (third person). The 3D Level Designer is shown with the World Builder kit (`just_world_builder_kit`), and the toolbar's extra buttons come from the Asset Store and the modules the templates install (Sprite Studio, the input and interface editors).
+Pictures from just_game_engine 2.3.0. The scenes are the templates' `showcase_2d_night`, `showcase_2d_cave` (platformer) and `showcase_3d` (third person); the city is a test level, its streets and building outlines © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Sprite Studio, the input actions and the behaviour trees are editor plugins from the Asset Store (`just_sprite_editor`, `just_input_editor`, `just_ai_editor`).
 
 ## Documentation
 
@@ -35,7 +35,7 @@ flutter pub add --dev just_game_engine_editor
 
 ```yaml
 dev_dependencies:
-  just_game_engine_editor: ^0.2.0
+  just_game_engine_editor: ^0.2.2
 ```
 
 Plugins that only add to the editor (the sprite or input editors) go in `dev_dependencies` too. A kit's game half ships with the game, so a kit is a regular dependency ([Plugins and kits](#plugins-and-kits)). A project made with `just create` has all of this already.
