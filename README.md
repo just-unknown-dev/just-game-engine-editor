@@ -6,16 +6,16 @@ Press **F1** to show or hide the editor over the game.
 
 | 2D | 3D |
 |---|---|
-| ![The editor over a 2D level: scene tree, inspector, gizmo, game camera preview and Assets dock](assets/screenshots/editor_2d_scene.png) | ![A 3D scene: orbit view, 3D gizmo, level aids, game camera preview and materials in the Assets dock](assets/screenshots/editor_3d_scene.png) |
-| ![The Level Designer: a tile stamp over the Level Map, its layers, the tileset palette and the tool strip](assets/screenshots/editor_2d_level_designer.png) | ![The 3D Level Designer in four views, with the World Builder kit](assets/screenshots/editor_3d_level_designer.png) |
-| ![The 2D Material window: a normal-mapped wall under a light, its effect cards and the light's settings](assets/screenshots/editor_2d_material.png) | ![The 3D Material window: a material variant on a ball, lit by the scene's sky](assets/screenshots/editor_3d_material.png) |
+| ![A 2D level at night: a coin picked in the scene tree, moved with the gizmo, inside the game camera's frame](assets/screenshots/editor_2d_scene.webp) | ![A 3D scene: gizmo, icons for lights, sounds and cameras, the game camera in a corner, scene tree, inspector and Assets dock](assets/screenshots/editor_3d_scene.webp) |
+| ![A 2D cave with normal-mapped rock and its lanterns' light](assets/screenshots/editor_2d_lights.webp) | ![A city of 10,000 entities: a street lamp and the reach of its light, and the menu of icons and gizmos](assets/screenshots/editor_3d_city.webp) |
+| ![Sprite Studio: a pixel-art character with its frames and palette (just_sprite_editor)](assets/screenshots/editor_sprite_studio.webp) | ![The 3D Level Designer: shapes and prefabs to place, view modes, groups and arrays](assets/screenshots/editor_3d_level_designer.webp) |
 
-| Timeline and physics | Play-testing and settings |
+| Play-testing | Effects and input |
 |---|---|
-| ![The Timeline dock's curves and a motion path drawn in the level](assets/screenshots/editor_timeline.png) | ![A play-test running in the editor, with the Profiler dock](assets/screenshots/editor_play_test.png) |
-| ![A collider edited with handles, the rigid body's card and the Physics Layers dock](assets/screenshots/editor_physics.png) | ![Settings on the Accessibility page](assets/screenshots/editor_settings.png) |
+| ![A soldier's behaviour tree while the game plays, what it is doing lit up (just_ai_editor)](assets/screenshots/editor_behaviour_tree.webp) | ![The particle editor: an explosion made of six emitters](assets/screenshots/editor_particles.webp) |
+| ![The Profiler during a play-test: a frame's time, piece by piece](assets/screenshots/editor_profiler.webp) | ![Input actions on a drawn keyboard and mouse (just_input_editor)](assets/screenshots/editor_input_actions.webp) |
 
-The levels are the templates' showcase scenes: `showcase_2d` and `showcase_2d_cave` (platformer) and `showcase_3d` (third person). The 3D Level Designer is shown with the World Builder kit (`just_world_builder_kit`), and the toolbar's extra buttons come from the modules the templates install (the Asset Store, Sprite Studio, the input and interface editors).
+Pictures from just_game_engine 2.3.0. The scenes are the templates' `showcase_2d_night`, `showcase_2d_cave` (platformer) and `showcase_3d` (third person); the city is a test level, its streets and building outlines © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Sprite Studio, the input actions and the behaviour trees are editor plugins from the Asset Store (`just_sprite_editor`, `just_input_editor`, `just_ai_editor`).
 
 ## Documentation
 
@@ -35,7 +35,7 @@ flutter pub add --dev just_game_engine_editor
 
 ```yaml
 dev_dependencies:
-  just_game_engine_editor: ^0.1.0-dev.1
+  just_game_engine_editor: ^0.2.2
 ```
 
 Plugins that only add to the editor (the sprite or input editors) go in `dev_dependencies` too. A kit's game half ships with the game, so a kit is a regular dependency ([Plugins and kits](#plugins-and-kits)). A project made with `just create` has all of this already.
@@ -94,20 +94,21 @@ flutter run -t lib/main_editor.dart -d windows   # or macos, linux
 
 - **The package compiles everywhere Flutter does**: Android, iOS, the web (JavaScript and WebAssembly), Windows, macOS and Linux. A game that imports it in its editor entry point still builds for each of them. Its file and process calls go through `package:just_editor_core/io.dart`, which is `dart:io` on native platforms and stand-ins on the web.
 - **Editing runs on a desktop** (Windows, macOS or Linux) in a debug build launched from the project folder: the editor reads and saves the project's own files, under the working directory. On a phone, a tablet or the web the app has only its bundled, read-only assets, so `register` returns null there, `supportsPlatform` says why, and the game runs on its own.
+- **The project's Flutter**: `just` pins one exact Flutter per project in `just.json` (`"flutter": "3.47.9"`), since 3-D draws with Flutter GPU, which changes between Flutter versions. When the editor runs on another, it says so in the Console, in Problems (with a button that copies the fix) and once in a message: run `just sdk install` in the project folder, then restart the editor with `just game run --editor`.
 - **macOS**: the primary modifier is **Cmd** (Cmd+S saves, Cmd+Z undoes, Cmd+click adds to a selection), and Backspace deletes as Delete does. A sandboxed debug app cannot write the project folder: set `com.apple.security.app-sandbox` to `false` in `macos/Runner/DebugProfile.entitlements` (release builds never include the editor, so the release entitlements stay as they are). The editor says in its Console when it cannot write the project.
 
 ---
 
 ## Features
 
-- **2-D and 3-D scenes.** A 3-D scene gets an orbit-and-fly view, a 3-D gizmo, picking by ray, a grid on the working plane and placement on surfaces. The editor draws no models itself: the game's renderer does (`just_graphics_engine`). For a game with 3-D graphics (`EngineConfig(graphics3D:)`) the editor brings its 3-D graphics side itself: models in the Assets dock (pictured, dropped into 3-D scenes, imported and cooked), picking by triangles, light and camera aids, and Model, Light and Environment inspector sections.
+- **2-D and 3-D scenes.** A 3-D scene gets an orbit-and-fly view, a 3-D gizmo, picking by ray, a grid on the working plane and placement on surfaces. The editor draws no models itself: the game's renderer does (`just_graphics_engine`). For a game with 3-D graphics (a `Graphics3D` in `EngineConfig.services`) the editor brings its 3-D graphics side itself: models in the Assets dock (pictured, dropped into 3-D scenes, imported and cooked), picking by triangles, light and camera aids, and Model, Light and Environment inspector sections.
 - **Scenes are JSON** in `assets/scenes/`, the play order in `scenes.json`, and the game loads the same files. Autosave keeps backups and offers to recover unsaved changes.
 - **Play-testing** in place: Play, Pause, Step, Restart and speed, a preview of what the game camera sees, and the level put back exactly as authored on Stop.
-- **Transform tools**: All (Q), Move (W), Scale (E) and Rotate (R), from a floating toolbar at the top right of the viewport. Moving a parent carries its children.
+- **Transform tools**: All (Q), Move (W), Scale (E) and Rotate (R), from a floating toolbar at the top right of the viewport, with the Asset Store's shop button under it. Moving a parent carries its children.
 - **Snapping**: a move step, rotation and scale steps, smart snapping to other entities and guides, one switch for the whole editor. Ctrl (Cmd on macOS) suspends it mid-drag.
-- **Gizmos per mode**: markers, camera frames, light and sound reach, collider and selection outlines, shown or hidden for the editor, the Level Designer and a play-test, each on its own.
+- **Gizmos per mode**: markers, camera frames, light and sound reach, collider and selection outlines, shown or hidden for the editor, the Level Designer and a play-test, each on its own; right-click the Gizmos button for which kinds, which icons and how big.
 - **Scene tree**: re-parent, reorder, group, rename, enable, hide, lock, isolate, colour labels, and filters by component, tag, layer or problem.
-- **Inspector**, built from each component's runtime definition: an editor for every field type, a colour picker, tag and entity pickers, and cards you can rearrange.
+- **Inspector**, built from each component's runtime definition: an editor for every field type, a colour picker, tag and entity pickers, input action pickers (the actions of the project's `.input.json` files), and cards you can rearrange.
 - **Physics**: 2-D and 3-D bodies look and work alike. Body type, material presets, Fit to visual, collider handles in the viewport, named collision layers, and a live readout while playing.
 - **Cameras**: the game's virtual cameras previewed while you work, their frames, zones and bounds drawn in the viewport, and Solo camera in the scene tree.
 - **Level Designer**: a grouped tool strip and the scene's **Level Map** (tiles on square, isometric, staggered and hexagonal grids, a built-in *Basic shapes* tileset, a Tileset Editor), with everything placed as an entity on one of the map's layers. Tiled maps import and export. A 3-D scene gets a 3-D Level Designer.
@@ -117,6 +118,7 @@ flutter run -t lib/main_editor.dart -d windows   # or macos, linux
 - **Problems** lists what is wrong with the open scene, many with a one-click fix.
 - **Settings** (the gear at the foot of the viewport, or Ctrl+,): appearance, accessibility, editing, snapping, viewport, saving, play-testing, the Console, performance and every command's keys, searchable, exported and imported as one file.
 - **Accessibility**: text size, bolder text, high contrast, colour-blind safe colours, reduced motion, longer timings, bigger targets and a visible focus ring.
+- **Asset Store**, built in: plugins, kits, art and sound installed from inside the editor (the shop button under the transform tools, Ctrl+Shift+G, or the Assets dock), each change previewed first ([Plugins and kits](#plugins-and-kits)).
 - **Modules**: a game, a kit or a tool adds to the editor through one class, `EditorModule` ([below](#extending-the-editor)).
 - **Hot reload**: **r** brings the registries, the modules, the component definitions and the docks up to the code; **R** starts clean.
 
@@ -158,6 +160,7 @@ Every command's keys can be changed in **Settings → Keyboard** (Ctrl+,); these
 | `F` / `Shift+F` | Frame the selection / everything (3-D) |
 | Numpad `1` `3` `7` (Ctrl for the other side) | Look from the front, right, above (3-D) |
 | `X` | World or local gizmo (3-D) |
+| `Ctrl+Shift+G` | Open the Asset Store |
 
 **In the Level Designer:**
 
@@ -235,7 +238,7 @@ A module can bring prefabs and tools, overlays, snap providers and a grid to the
 
 Everything a module contributes is rebuilt from the modules on every reload of the editor's registries, so nothing piles up across hot reloads. `onRegister` runs once; `onReassemble` after each hot reload.
 
-The editor's own tools arrive the same way: `BuiltInEditorModule` (field editors, commands, prefabs, workspaces and the rest), `BuiltInMaterialsModule` (materials, in `package:just_game_engine_editor/materials.dart`) and, for a game with 3-D graphics, `BuiltInGraphicsModule` (models, lights and the environment, in `package:just_game_engine_editor/graphics.dart`) are registered ahead of every other module, so a module replaces any of it by reusing an id. `JustGameEditorPlugin.builtInsFor(engine)` lists them for a game.
+The editor's own tools arrive the same way: `BuiltInEditorModule` (field editors, commands, prefabs, workspaces and the rest), `BuiltInMaterialsModule` (materials, in `package:just_game_engine_editor/materials.dart`), `BuiltInAssetStoreModule` (the Asset Store, in `package:just_game_engine_editor/asset_store.dart`) and, for a game with 3-D graphics, `BuiltInGraphics3DModule` (models, lights and the environment, in `package:just_game_engine_editor/graphics.dart`) are registered ahead of every other module, so a module replaces any of it by reusing an id. `JustGameEditorPlugin.builtInsFor(engine)` lists them for a game.
 
 | First-party module | Package | What it adds |
 |--------|---------|--------------|
@@ -245,8 +248,6 @@ The editor's own tools arrive the same way: `BuiltInEditorModule` (field editors
 | `UiEditorModule` | `just_ui_editor` | The game's screens (`assets/ui/*.ui.json`) and themes |
 | `SpriteStudioModule` | `just_sprite_editor` | Sprite sheets, atlases and animator graphs |
 | `InputEditorModule` | `just_input_editor` | The input actions asset |
-| `AssetStoreModule` | `just_asset_store_editor` | The Asset Store window |
-| `MaterialEditorModule` | `just_material_editor` | Room for advanced material tools beside the built-in ones |
 
 ---
 
@@ -263,7 +264,7 @@ In the Asset Store, a plugin is an item of kind `editor-extension` and a kit an 
 
 ### Adding one
 
-**From the Asset Store.** Ctrl+Shift+G (Cmd+Shift+G on macOS) opens the store window, to browse, install, update and remove items. The same store runs from a terminal in the project folder:
+**From the Asset Store**, which is part of the editor. The shop button under the transform tools (top right of the viewport), Ctrl+Shift+G (Cmd+Shift+G on macOS), or *Get assets from the store* on `assets/` in the Assets dock opens the store window, to browse, install, update and remove items. The same store (`just_asset_store`) runs from a terminal in the project folder:
 
 ```bash
 just add just_sprite_editor      # just store install
@@ -271,7 +272,7 @@ just remove just_sprite_editor   # just store uninstall
 just store list
 ```
 
-The store puts the package in `packages/{category}/{name}/`, adds it to `pubspec.yaml` (a plugin under `dev_dependencies`) and rewrites two generated files:
+The store puts a plugin or a kit in `plugins/{category}/{name}/` (content, such as art and sound, in `packages/{category}/{name}/`), adds it to `pubspec.yaml` (a plugin under `dev_dependencies`) and rewrites two generated files:
 
 - `lib/editor/store_modules.g.dart`: `storeModules()`, the editor modules of every installed item, spread into the editor entry point's `modules`
 - `lib/game/store_extensions.g.dart`: `storeExtensions`, the engine extensions of every installed kit, spread into the game's `EngineConfig(extensions: …)`
@@ -418,7 +419,7 @@ In a project the store manages, `just store link ../my_level_tools` registers it
   "category": "editors",
   "license": {"spdx": "MIT"},
   "requires": {"just_game_engine": "^2.0.0"},
-  "dependencies": {"just_game_engine_editor": "^0.1.0-dev.1"},
+  "dependencies": {"just_game_engine_editor": "^0.1.0"},
   "editor": {
     "editorOnlyLibraries": ["*"],
     "modules": [
@@ -460,7 +461,7 @@ assets/scenes/
 - **With no scene open**, the viewport shows a start card: New scene, Reopen the last one (or Open the first), the steps to a saved level with their keys, the tools that need no scene, and the modules' tips. The **Scenes** panel on the right searches, sorts (play order, name, recently opened), reorders the play order by dragging or Alt+↑/↓, and renames, duplicates and deletes. A scene the game protects (`register(protectedSceneNames:)`) cannot be renamed or deleted.
 - **Saving.** Ctrl+S saves the scene, and any map files it uses. Saving during a play-test saves the level as authored, not as the game left it.
 - **Autosave** runs every 2 minutes by default and, unless set to save the scene itself, keeps a backup in `.editor_backups/<scene>/`, the newest 10 by default. Opening a scene whose newest backup holds changes the file lacks asks whether to recover them; *Open saved* sets the backup aside.
-- **The editor's log** is kept in `.editor_logs/editor_runtime.jsonl`, so the Console shows the last session too. While it runs, the editor touches `.dart_tool/just_core_cli/editor.lock`, and `just game scene` and `just upgrade` wait for it to close rather than write scenes it would save over.
+- **The editor's log** is kept in `.editor_logs/editor_runtime.jsonl`, so the Console shows the last session too. While it runs, the editor writes its heartbeat to `.dart_tool/just_core_cli/editor.lock` every 5 seconds, and `just game scene` and `just upgrade` wait for it to close rather than write scenes it would save over.
 
 ### Play-testing
 
@@ -473,7 +474,7 @@ assets/scenes/
 
 Play spawns at every spawn point through the spawners the game passes to `register(spawners: …)`, so the editor spawns exactly the player the shipped game does; a spawn point naming no spawner is a warning. While playing, the game's camera brain drives the view, map collision and timelines run, and entities the game makes are listed under a *Runtime* divider in the scene tree. **Stop** puts every authored entity back as it was, in place (selection and undo stay valid), removes what play made and remakes what play destroyed. The speed control runs the game at a quarter, half, normal or double speed.
 
-A game that looks with the mouse (`engine.input.lockPointerOnClick`, Windows) holds it on a click on the game while it plays, as it does outside the editor: the cursor hides and stays in the window. Escape lets go, and so do Pause and Stop, so the editor has the mouse back.
+A game that looks with the mouse (`engine.input.lockPointerOnClick`, Windows) has the mouse to itself while it plays, as it does outside the editor: a click on the game holds it, the cursor hides and stays in the window, and presses, movement and the wheel are the game's. They select nothing. Escape lets go, so the editor has the mouse back: clicks on the play view then select, and **Back to game** at the bottom of the view hands the mouse back to the game. Pause and Stop let go too, and after Play the next click is the game's again.
 
 While authoring, **F4** shows what the game camera frames as a picture in the viewport. The Play-testing settings can pause the game when an error is logged, and hide the editor while playing.
 
@@ -514,12 +515,13 @@ A scene made 3-D (*New scene → 3D*, or a file with `"mode": "3d"`) is seen thr
 | Numpad `1` / `3` / `7` | Look from the front, the right, above (with Ctrl, the other side) |
 | `X` | The gizmo in the world's axes or the entity's own |
 
-- **The gizmo** has arrows, plane squares, rotation rings and scale boxes. It snaps in metres, degrees and scale steps while snapping is on. A second press on the selected entity drags it along the ground. Each drag is one undo step.
+- **The gizmo** has arrows, plane squares, rotation rings, scale boxes and a middle that moves across the view. The handle under the pointer lights up; while it is dragged, the gizmo says how far it has come. It snaps in metres, degrees and scale steps while snapping is on. A second press on the selected entity drags it along the ground. Each drag is one undo step.
 - **Picking** casts a ray at each entity's box, then at its real shape where a module knows it (a model, a 3-D shape).
-- **The grid** is drawn on the working plane (the ground, y = 0, unless the 3-D Level Designer moved or turned it), in the move step, the X axis red and the Z axis blue. Cameras and spawn points are drawn as markers.
+- **The grid** is drawn on the working plane (the ground, y = 0, unless the 3-D Level Designer moved or turned it), in the move step, the X axis red and the Z axis blue.
+- **Icons** mark cameras, lights, sounds and spawn points, with what the modules add. A click on one selects it. They shrink with the distance and are faint behind a wall. The Gizmos menu turns each kind off, sizes them, and says what they do behind things.
 - **Placing.** New entity, Paste and dropped files land where the pointer meets the ground, or the face of what is under it. The viewport menu offers the 3-D prefabs on that surface, grouped by category when there are many: the editor's eleven 3-D shapes, and a Solid and a Trigger of each when the game has 3-D physics, then the modules' own.
 - **Handles.** A module can put points of the selection in the viewport to drag (a 3-D polygon's corners); Ctrl snaps them, and each drag is one undo step.
-- **3-D physics** shows itself when the game's engine has `Physics3D`: collider and character outlines, the rigid body's material presets, the Solid and Trigger variants, and Problems checks with fixes. A 2-D project gets none of it.
+- **3-D physics** shows itself when the game's engine has `Physics3D`: collider and character outlines (the selection's, or every one from the Gizmos menu), the rigid body's material presets, the Solid and Trigger variants, and Problems checks with fixes. A 2-D project gets none of it.
 
 The game preview (F4) shows the game's own 3-D image.
 
@@ -572,7 +574,7 @@ A module declares the tags its code relies on (`EditorModule.tags`). They are li
 - **Body type** is the one switch for how a body moves: Static, Kinematic or Dynamic. The card shows only what applies — no mass on a static body, no bounciness on a sensor — and folds its rarely needed settings under Advanced. Hover any setting to read what it does. A mass of 0 is worked out from the collider, as the engine does.
 - **Material**: pick a preset (Default, Character, Stone, Wood, Metal, Ice, Rubber, Bouncy, Sticky) or set Friction and Bounciness on their sliders; a preset is one undo step. A hit bounces as much as the less bouncy of the two bodies; the level map's tiles have none.
 - **The collider** follows the entity's scale and can sit off its origin (Offset). *Match what is drawn* keeps it the shape of the sprite or shape on the entity. **Fit to visual** in the card's header matches it once to the circle, box, capsule or polygon drawn, or to the sprite's box. **Edit collider** (2-D) puts handles on it in the viewport: corners and sides of a box (Alt about its centre), a circle's edge, a capsule's ends, a polygon's or chain's points (○ between two adds one; Alt-click or Delete removes one) and a diamond that moves it. Esc finishes.
-- **Characters.** A `CharacterBody2D` is inspected like 3-D's `CharacterBody3D`, and its shape is drawn in the viewport. A character that is also a rigid body, or has a collider, is a problem with a one-step fix.
+- **Characters.** A `CharacterBody2DComponent` is inspected like 3-D's `CharacterBody3DComponent`, and its shape is drawn in the viewport. A character that is also a rigid body, or has a collider, is a problem with a one-step fix.
 - **Collision layers** work like tags. A body is on one of sixteen layers, picked by name — type a new name in the picker to make one. Its **Collides with** shows a chip per layer: click one to stop or start colliding with it; by default they follow the project's grid, and a ⚠ says when a layer you list does not collide back. The **Physics Layers** dock makes, recolours, describes, renames and deletes layers (deleting moves what is on one to another, in every scene, after a preview) and holds the grid of which pairs collide. Pointing at a layer anywhere rings its bodies in the viewport. It is all saved to `assets/project/physics.json`, which the game reads when `pubspec.yaml` ships it; a change reaches a running play-test.
 - **While playing**, the card shows the body's velocity, speed, spin, whether it sleeps and what it stands on.
 - **Problems** flags a body with no collider, a collider that does not match the shape drawn (with Fit to visual as the fix), unnamed layers, a body that collides with nothing, polygons the native physics would change, and an unshipped layer file. In 3-D: a body with no collider, a dynamic body with a shape only a static one can have, a character that is also a rigid body, a mesh or hull collider with no model, and a joint to nothing.
@@ -585,7 +587,7 @@ Materials are the editor's own (`BuiltInMaterialsModule`), in every project: not
 - **New material**, **New 2D material** and **New screen material** in a folder's menu make one and open it; **New variant** in a material's menu makes one beside it.
 - **Both Material windows look and work alike.** The material itself is in a panel on the left — its preset, its kind, its parent — its values in cards that fold (remembered), each saying what it holds, with a reset and, in a variant, a way back to the parent's. The preview is in the middle under one toolbar: what it is drawn on, how it is viewed, the light, the background, the zoom; chips over its foot say what it shows; the keys are the same (F fit, + and − zoom, C compare, Space held for without, B background, Ctrl+S, Ctrl+Z and Ctrl+Y). Each panel is sized by dragging its edge.
 - **The 3-D Material window**: cards for Surface, Transparency, Maps (each slot pictured, taking an image dragged from Assets), Layers and how the maps are laid out; presets to start from; a live preview on a ball, a cube, a cylinder, a ring or a floor tile, in a studio, a day, dusk, night or overcast sky, or the open scene's own, in front of that sky or a plain dark or light background; it turns, zooms, and compares the material with a plain grey one (a line to drag).
-- **The 2-D Material window**: its effects in a second panel, on the right — a card for each that is on, with what it does, a reset, a solo, a × to take it out and its values; the rest added from **Add effect**, a menu grouped as colour (palette swap, gradient map, greyscale, tint, flash), edges (outline, glow, drop shadow), motion (wave, scroll, dissolve, shine) and light (normal map, glow), searched as you type — or, for a screen material, the frame's (pixelate, an old screen, a colour grade, scanlines, a vignette). Presets start one off.
+- **The 2-D Material window**: its effects in a second panel, on the right — a card for each that is on, with what it does, a reset, a solo, a × to take it out and its values; the rest added from **Add effect**, a menu grouped as colour (palette swap, gradient map, greyscale, tint, flash), edges (outline, glow, drop shadow), motion (wave, scroll, dissolve, shine) and light (normal map, glow), searched as you type — or, for a screen material, the frame's (pixelate, an old screen, chromatic aberration, bloom, a colour grade, scanlines, a vignette, film grain). Presets start one off.
   - **A preview drawn by the engine itself.** By default on what fits the material: the game's own sprite or shape drawn with it (pick another of them), stone tiles under a normal map, tiles for a wave, else a sample disc; or the selected sprite, or tiles. It zooms and pans, repeats the subject 3 × 3 to show its seams, compares with and without (a line to drag; Space held), shows the normals the light sees, and has a light to drag with its colour, height, reach and strength. What moves plays, pauses, goes slower or faster and is scrubbed. Every part of it has a key, and what it says shows in chips over its foot.
   - **A normal map from the sprite shown**, from the wand on the Normal map slot.
 - **Live in the scene.** While a material is open, the open scene draws it as it is being edited, a value being dragged too, until it is saved, switched off in the window's header, or closed (the scene draws the file again). The level under an open window is drawn four times a second, which keeps the window quick.
@@ -597,7 +599,7 @@ Materials are the editor's own (`BuiltInMaterialsModule`), in every project: not
 
 The 3-D pictures and preview need Flutter GPU on in the game's runner (`set_enable_flutter_gpu(true)` on Windows; see just_graphics_engine's README for the others). Without it the dock shows the material's icon and the 3-D window says it has no GPU for a preview; everything else works. The 2-D ones need nothing.
 
-`package:just_game_engine_editor/materials.dart` has the editor's module for them (`BuiltInMaterialsModule`) and the normal map maker (`NormalMaps`) for tools. A module adds to the material windows through the workspace contributions of `just_editor_core` (`WorkspaceIds.material`, `WorkspaceIds.material2D`).
+`package:just_game_engine_editor/materials.dart` has the editor's module for them (`BuiltInMaterialsModule`) and the normal map maker (`NormalMaps`) for tools. A module adds to the material windows through the workspace contributions of `just_editor_core` (`WorkspaceIds.material3D`, `WorkspaceIds.material2D`).
 
 ### Docks
 
@@ -655,4 +657,5 @@ A profile or release (AOT) build of the game holds no editor:
 - The editor saves scenes, backups and logs through `dart:io` relative to the working directory, so start it from the project root.
 - A Level Map exports to Tiled (`.tmx` / `.tmj`) with *Export for Tiled…*: its tile layers and tilesets, with a built-in tileset's picture written as a `.png` beside its `.tsx`. The entities on its layers are not exported.
 - `just_game_engine` has no debugger panel of its own inside `GameWidget`; this package is the development-time overlay.
+- The tests that draw with Flutter GPU (the 3-D material pictures, the model thumbnails) skip themselves in a plain `flutter test`. Run them with `dart run tool/test_gpu.dart` from the package folder; [CONTRIBUTING.md](https://github.com/just-unknown-dev/just-game-engine-editor/blob/main/CONTRIBUTING.md#running-the-tests) says when.
 - Issues and contributions: [github.com/just-unknown-dev/just-game-engine-editor](https://github.com/just-unknown-dev/just-game-engine-editor) ([CONTRIBUTING.md](https://github.com/just-unknown-dev/just-game-engine-editor/blob/main/CONTRIBUTING.md)).

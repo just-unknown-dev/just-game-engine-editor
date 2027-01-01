@@ -8,18 +8,18 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_game_engine/graphics_3d.dart';
+import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_graphics_engine/testing.dart';
 import 'package:just_game_engine_editor/src/materials/materials.dart';
 
 void main() {
   final skip = gpuUnavailableReason();
   late Directory dir;
-  late MaterialPictures pictures;
+  late Material3DPictures pictures;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('jge_material_picture');
-    pictures = MaterialPictures(root: dir.path, size: 64);
+    pictures = Material3DPictures(root: dir.path, size: 64);
   });
 
   tearDown(() {
@@ -29,11 +29,11 @@ void main() {
 
   int brightness(List<int> rgba) => rgba[0] + rgba[1] + rgba[2];
 
-  Future<void> writePng(String path, ui.Color colour) async {
+  Future<void> writePng(String path, ui.Color color) async {
     final recorder = ui.PictureRecorder();
     ui.Canvas(
       recorder,
-    ).drawRect(const ui.Rect.fromLTWH(0, 0, 8, 8), ui.Paint()..color = colour);
+    ).drawRect(const ui.Rect.fromLTWH(0, 0, 8, 8), ui.Paint()..color = color);
     final image = await recorder.endRecording().toImage(8, 8);
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
     File('${dir.path}/$path').writeAsBytesSync(png!.buffer.asUint8List());
@@ -42,7 +42,7 @@ void main() {
   test('a material is pictured on a ball, and the picture is kept', () async {
     File(
       '${dir.path}/red.material.json',
-    ).writeAsStringSync(const MaterialFile(color: 0xFFE53935).encode());
+    ).writeAsStringSync(const Material3DFile(color: 0xFFE53935).encode());
 
     final image = await pictures.of('red.material.json');
     expect(image, isNotNull);
@@ -61,7 +61,7 @@ void main() {
   }, skip: skip);
 
   test('every shape, in every preset light', () async {
-    const grey = MaterialFile(color: 0xFFB0B0B0, roughness: 0.5);
+    const grey = Material3DFile(color: 0xFFB0B0B0, roughness: 0.5);
     final corners = <PreviewShape, List<int>>{};
     for (final shape in PreviewShape.values) {
       for (final lighting in PreviewLighting.values) {
@@ -82,8 +82,8 @@ void main() {
   }, skip: skip);
 
   test('the light changes how it looks; the scene\'s own is used', () async {
-    const white = MaterialFile(color: 0xFFFFFFFF, roughness: 0.6);
-    Future<int> centreIn(PreviewLighting l, {RenderScene? scene}) async {
+    const white = Material3DFile(color: 0xFFFFFFFF, roughness: 0.6);
+    Future<int> centreIn(PreviewLighting l, {Render3DScene? scene}) async {
       final image = await pictures.render(white, lighting: l, scene: scene);
       return brightness((await readPixels(image!)).atFraction(0.5, 0.5));
     }
@@ -92,7 +92,7 @@ void main() {
     final night = await centreIn(PreviewLighting.night);
     expect(night, lessThan(studio));
     // A dark scene: no sun, no sky light.
-    final dark = RenderScene();
+    final dark = Render3DScene();
     dark.sun.enabled = false;
     dark.environment
       ..sky = false
@@ -104,7 +104,7 @@ void main() {
   test('a changed map draws the pictures that use it again', () async {
     await writePng('tint.png', const ui.Color(0xFFFF0000));
     File('${dir.path}/tinted.material.json').writeAsStringSync(
-      const MaterialFile(colorMap: 'tint.png', unlit: true).encode(),
+      const Material3DFile(colorMap: 'tint.png', unlit: true).encode(),
     );
     final first = await pictures.of('tinted.material.json');
     final red = (await readPixels(first!)).atFraction(0.5, 0.5);
@@ -120,12 +120,41 @@ void main() {
     expect(blue[2], greaterThan(blue[0]));
   }, skip: skip);
 
+  test(
+    'a layered material with an empty slot between layers is pictured',
+    () async {
+      File(
+        '${dir.path}/moss.material.json',
+      ).writeAsStringSync(const Material3DFile(color: 0xFF30A030).encode());
+      // The first slot (red vertex colour) cleared, the second kept: what
+      // Clear on a layer saves.
+      File('${dir.path}/blend.material.json').writeAsStringSync(
+        const Material3DFile(
+          kind: Material3DKind.layered,
+          layers: ['', 'moss.material.json'],
+        ).encode(),
+      );
+      final image = await pictures.of('blend.material.json');
+      expect(image, isNotNull, reason: 'the empty slot draws nothing');
+      expect(
+        await pictures.render(
+          Material3DFile.parse(
+            File('${dir.path}/blend.material.json').readAsStringSync(),
+          ),
+        ),
+        isNotNull,
+        reason: "the window's preview too",
+      );
+    },
+    skip: skip,
+  );
+
   test('a variant is pictured over its parent', () async {
     File('${dir.path}/base.material.json').writeAsStringSync(
-      const MaterialFile(color: 0xFF2040FF, unlit: true).encode(),
+      const Material3DFile(color: 0xFF2040FF, unlit: true).encode(),
     );
     File('${dir.path}/variant.material.json').writeAsStringSync(
-      const MaterialFile(parent: 'base.material.json').encode(),
+      const Material3DFile(parent: 'base.material.json').encode(),
     );
     final image = await pictures.of('variant.material.json');
     final centre = (await readPixels(image!)).atFraction(0.5, 0.5);

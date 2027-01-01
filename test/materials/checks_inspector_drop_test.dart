@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_editor_core/just_editor_core.dart';
-import 'package:just_game_engine/graphics_3d.dart';
+import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_game_engine/just_game_engine.dart';
 import 'package:just_game_engine_editor/src/materials/materials.dart';
 
@@ -21,7 +21,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('jge_checks');
     root = dir.path.replaceAll(r'\', '/');
     final world = World()..initialize();
-    Graphics3D.registerSchemas(world.context);
+    Graphics3D.registerDefinitions(world.context);
     scope = EditorScope(world: world, modules: const []);
     addTearDown(scope.dispose);
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -40,8 +40,8 @@ void main() {
       scope.world.createEntityWithComponents([
         TransformComponent(position: Vector3(100, 100, 0)),
         // As the editor places a rectangle: a renderable with a size.
-        if (drawn) RectangleComponent(width: 40, height: 40),
-        if (material != null) Material2D(material: material),
+        if (drawn) Rectangle2DComponent(width: 40, height: 40),
+        if (material != null) Material2DComponent(material: material),
       ], name: name);
 
   group('the checks', () {
@@ -62,15 +62,15 @@ void main() {
       final problem = check().single;
       expect(problem.message, contains('a screen material'));
       problem.fixes.single.apply();
-      expect(hero.hasComponent<Material2D>(), isFalse);
+      expect(hero.hasComponent<Material2DComponent>(), isFalse);
       expect(
-        hero.getComponent<ScreenMaterial>()!.material,
+        hero.getComponent<ScreenMaterialComponent>()!.material,
         'fx/crt.material2d.json',
       );
       expect(scope.history.undoEntries, hasLength(1));
       scope.history.undo();
-      expect(hero.hasComponent<Material2D>(), isTrue);
-      expect(hero.hasComponent<ScreenMaterial>(), isFalse);
+      expect(hero.hasComponent<Material2DComponent>(), isTrue);
+      expect(hero.hasComponent<ScreenMaterialComponent>(), isFalse);
     });
 
     test('a 2D material on something that draws nothing: removed', () {
@@ -83,7 +83,7 @@ void main() {
       final problem = check().single;
       expect(problem.message, contains('draws nothing'));
       problem.fixes.single.apply();
-      expect(ghost.hasComponent<Material2D>(), isFalse);
+      expect(ghost.hasComponent<Material2DComponent>(), isFalse);
     });
 
     test('a normal map with no Scene lighting: lighting added', () {
@@ -95,7 +95,7 @@ void main() {
       final problem = check().single;
       expect(problem.message, contains('Scene lighting'));
       problem.fixes.single.apply();
-      expect(scope.world.query(const [Lighting2D]), hasLength(1));
+      expect(scope.world.query(const [Lighting2DComponent]), hasLength(1));
       expect(check(), isEmpty);
     });
 
@@ -111,10 +111,10 @@ void main() {
     test('two screen materials on: the lower one is said', () {
       write('fx/a.material2d.json', {'kind': 'screen'});
       final low = scope.world.createEntityWithComponents([
-        ScreenMaterial(material: 'fx/a.material2d.json'),
+        ScreenMaterialComponent(material: 'fx/a.material2d.json'),
       ], name: 'Low');
       scope.world.createEntityWithComponents([
-        ScreenMaterial(material: 'fx/a.material2d.json', order: 2),
+        ScreenMaterialComponent(material: 'fx/a.material2d.json', order: 2),
       ], name: 'High');
       final problem = check().single;
       expect(problem.entity, low);
@@ -124,13 +124,15 @@ void main() {
     test('own values no effect has: removed', () {
       write('fx/flash.material2d.json', {'flash': {}});
       final hero = sprite('Hero', material: 'fx/flash.material2d.json');
-      hero.getComponent<Material2D>()!
+      hero.getComponent<Material2DComponent>()!
         ..set('flash.amount', 0.5)
         ..set('nothing.here', 1.0);
       final problem = check().single;
       expect(problem.message, contains('nothing.here'));
       problem.fixes.single.apply();
-      expect(hero.getComponent<Material2D>()!.overrides, {'flash.amount': 0.5});
+      expect(hero.getComponent<Material2DComponent>()!.overrides, {
+        'flash.amount': 0.5,
+      });
     });
 
     test("a Level Map layer's missing material", () {
@@ -153,7 +155,9 @@ void main() {
       final lamp = scope.world.createEntityWithComponents([
         TransformComponent(),
         model,
-        MaterialOverrides3D(values: {'roughness': 0.2, 'colourMap': 'x'}),
+        MaterialOverrides3DComponent(
+          values: {'roughness': 0.2, 'colourMap': 'x'},
+        ),
       ], name: 'Lamp');
       final problems = check();
       expect(problems, hasLength(2));
@@ -166,7 +170,7 @@ void main() {
         (p) => p.message.contains('colourMap'),
       );
       unknown.fixes.single.apply();
-      expect(lamp.getComponent<MaterialOverrides3D>()!.values, {
+      expect(lamp.getComponent<MaterialOverrides3DComponent>()!.values, {
         'roughness': 0.2,
       });
     });
@@ -196,11 +200,11 @@ void main() {
               child: MaterialOverridesEditor(
                 flat: flat,
                 context: FieldEditorContext(
-                  field: SchemaField(
+                  field: FieldDefinition(
                     name: flat ? 'overrides' : 'values',
                     kind: flat
-                        ? MaterialOverridesFieldType.material2D
-                        : MaterialOverridesFieldType.material3D,
+                        ? Material2DDefinitions.overridesType
+                        : Material3DDefinitions.overridesType,
                     read: (_) => value,
                   ),
                   hint: const FieldHint(label: 'Own values'),
@@ -233,15 +237,15 @@ void main() {
       tester,
     ) async {
       write('fx/hit.material2d.json', {
-        'flash': {'colour': 0xFFFF0000, 'amount': 0.25},
+        'flash': {'color': 0xFFFF0000, 'amount': 0.25},
       });
-      final m = Material2D(material: 'fx/hit.material2d.json');
+      final m = Material2DComponent(material: 'fx/hit.material2d.json');
       final editor = MaterialOverridesEditor(
         flat: true,
         context: FieldEditorContext(
-          field: SchemaField(
+          field: FieldDefinition(
             name: 'overrides',
-            kind: MaterialOverridesFieldType.material2D,
+            kind: Material2DDefinitions.overridesType,
             read: (_) => null,
           ),
           hint: const FieldHint(),
@@ -251,7 +255,7 @@ void main() {
           editors: scope.fieldEditors,
         ),
       );
-      expect(editor.addable, ['flash.colour', 'flash.amount']);
+      expect(editor.addable, ['flash.color', 'flash.amount']);
       expect(editor.startOf('flash.amount'), 0.25, reason: "the material's");
       final changes = await pump(
         tester,
@@ -271,26 +275,26 @@ void main() {
       tester,
     ) async {
       write('fx/hit.material2d.json', {'flash': {}});
-      final m = Material2D(material: 'fx/hit.material2d.json');
+      final m = Material2DComponent(material: 'fx/hit.material2d.json');
       final changes = await pump(tester, m, {
         'flash.amount': 0.5,
-        'flash.colour': 0xFF00FF00,
+        'flash.color': 0xFF00FF00,
       }, flat: true);
       expect(find.text('Flash: Amount'), findsOneWidget);
       expect(find.text('Flash: Colour'), findsOneWidget);
       expect(find.byType(EditorSlider), findsOneWidget);
       await tester.tap(find.byTooltip("Use the material's own").first);
       await tester.pump();
-      expect(changes.single, {'flash.colour': 0xFF00FF00});
+      expect(changes.single, {'flash.color': 0xFF00FF00});
     });
 
     testWidgets("3-D: its shape's material starts the values", (tester) async {
       write(
         'stone.material.json',
-        const MaterialFile(roughness: 0.7, tilingX: 2).encode(),
+        const Material3DFile(roughness: 0.7, tilingX: 2).encode(),
       );
-      final overrides = MaterialOverrides3D();
-      final cube = Cube3D(material: 'stone.material.json');
+      final overrides = MaterialOverrides3DComponent();
+      final cube = Cube3DComponent(material: 'stone.material.json');
       final e = scope.world.createEntityWithComponents([
         TransformComponent(),
         cube,
@@ -300,9 +304,9 @@ void main() {
       final editor = MaterialOverridesEditor(
         flat: false,
         context: FieldEditorContext(
-          field: SchemaField(
+          field: FieldDefinition(
             name: 'values',
-            kind: MaterialOverridesFieldType.material3D,
+            kind: Material3DDefinitions.overridesType,
             read: (_) => null,
           ),
           hint: const FieldHint(),
@@ -316,7 +320,7 @@ void main() {
       );
       expect(editor.startOf('roughness'), 0.7);
       expect(editor.startOf('tiling'), [2.0, 1.0]);
-      expect(editor.addable, MaterialFile.animatableKeys);
+      expect(editor.addable, Material3DFile.animatableKeys);
       await pump(tester, overrides, {
         'tiling#0': 3.0,
         'color': 0xFF112233,
@@ -341,6 +345,7 @@ void main() {
       scope: scope,
       path: path,
       at: Vector3(x, y, 0),
+      mode: SceneMode.twoD,
       place: (components, name) {
         placed.add(name ?? '?');
         return scope.world.createEntityWithComponents(components, name: name);
@@ -355,13 +360,19 @@ void main() {
         module.dropMaterial2D(drop('fx/a.material2d.json', 105, 95)),
         isNull,
       );
-      expect(hero.getComponent<Material2D>()!.material, 'fx/a.material2d.json');
+      expect(
+        hero.getComponent<Material2DComponent>()!.material,
+        'fx/a.material2d.json',
+      );
       expect(scope.history.undoEntries.single.label, 'Paint Hero');
       module.dropMaterial2D(drop('fx/b.material2d.json', 100, 100));
-      expect(hero.getComponent<Material2D>()!.material, 'fx/b.material2d.json');
+      expect(
+        hero.getComponent<Material2DComponent>()!.material,
+        'fx/b.material2d.json',
+      );
       scope.history.undo();
       scope.history.undo();
-      expect(hero.hasComponent<Material2D>(), isFalse);
+      expect(hero.hasComponent<Material2DComponent>(), isFalse);
       expect(placed, isEmpty);
     });
 
@@ -379,13 +390,38 @@ void main() {
       module.dropMaterial2D(drop('fx/crt.material2d.json', 0, 0));
       expect(placed, ['Screen']);
       final screen = scope.world
-          .query(const [ScreenMaterial])
+          .query(const [ScreenMaterialComponent])
           .single
-          .getComponent<ScreenMaterial>()!;
+          .getComponent<ScreenMaterialComponent>()!;
       expect(screen.material, 'fx/crt.material2d.json');
       module.dropMaterial2D(drop('fx/night.material2d.json', 0, 0));
       expect(placed, ['Screen'], reason: 'not another');
       expect(screen.material, 'fx/night.material2d.json');
     });
+  });
+
+  test('a material file the inspector reads is read again once the asset '
+      'index saw it change, with no look at the disk meanwhile', () {
+    write('stone.material.json', const Material3DFile(roughness: 0.7).encode());
+    final reads = MaterialFileReads();
+    final path = '$root/stone.material.json';
+    final seen = DateTime(2026);
+    Material3DFile? read({DateTime? modified}) =>
+        reads.read(path, Material3DFile.parse, modified: modified, size: 10);
+    expect(read(modified: seen)!.roughness, 0.7);
+    write('stone.material.json', const Material3DFile(roughness: 0.2).encode());
+    expect(
+      read(modified: seen)!.roughness,
+      0.7,
+      reason: 'as the index last saw it',
+    );
+    expect(read(modified: DateTime(2027))!.roughness, 0.2);
+    reads.clear();
+    expect(reads.keptFiles, 0);
+    expect(
+      reads.read(path, Material3DFile.parse)!.roughness,
+      0.2,
+      reason: "without the index's word, the disk's",
+    );
   });
 }

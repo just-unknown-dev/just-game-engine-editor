@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_editor_core/just_editor_core.dart';
-import 'package:just_game_engine/graphics_3d.dart';
+import 'package:just_game_engine/just_game_engine_3d.dart';
 import 'package:just_game_engine/just_game_engine.dart';
 import 'package:just_game_engine_editor/src/materials/materials.dart';
 
@@ -45,7 +45,7 @@ void main() {
     final second = await module.newMaterial('assets/materials/');
     expect(first, 'assets/materials/material.material.json');
     expect(second, 'assets/materials/material_2.material.json');
-    final made = MaterialFile.parse(
+    final made = Material3DFile.parse(
       File('${dir.path}/$first').readAsStringSync(),
     );
     expect(made.validate(), isEmpty);
@@ -55,7 +55,7 @@ void main() {
     'without a GPU a material has no picture, and asking never throws',
     () async {
       final path = await module.newMaterial('assets/materials');
-      final pictures = MaterialPictures(root: dir.path);
+      final pictures = Material3DPictures(root: dir.path);
       addTearDown(pictures.dispose);
       expect(pictures.peek(path), isNull);
       expect(await pictures.of(path), isNull);
@@ -75,15 +75,15 @@ void main() {
     final scope = EditorScope(world: World()..initialize(), modules: const []);
     addTearDown(scope.dispose);
     final reloaded = <String>[];
-    final key = GlobalKey<MaterialWorkspaceState>();
+    final key = GlobalKey<Material3DWorkspaceState>();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: MaterialWorkspace(
+          body: Material3DWorkspace(
             key: key,
             path: path!,
             root: dir.path,
-            pictures: MaterialPictures(root: dir.path),
+            pictures: Material3DPictures(root: dir.path),
             workspace: WorkspaceContext(
               scope: scope,
               onClose: () {},
@@ -101,9 +101,9 @@ void main() {
     expect(state.dirty, isFalse);
 
     state.edit(state.material.copyWith(roughness: 0.1));
-    state.edit(state.material.copyWith(uv: MaterialUv.world));
+    state.edit(state.material.copyWith(uv: Material3DUv.world));
     state.undo();
-    expect(state.material.uv, MaterialUv.natural);
+    expect(state.material.uv, Material3DUv.natural);
     expect(state.material.roughness, 0.1);
     state.redo();
     expect(state.dirty, isTrue);
@@ -111,10 +111,10 @@ void main() {
     await tester.runAsync(state.save);
     expect(state.dirty, isFalse);
     expect(reloaded, [path]);
-    final saved = MaterialFile.parse(
+    final saved = Material3DFile.parse(
       File('${dir.path}/$path').readAsStringSync(),
     );
-    expect([saved.roughness, saved.uv], [0.1, MaterialUv.world]);
+    expect([saved.roughness, saved.uv], [0.1, Material3DUv.world]);
     expect(tester.takeException(), isNull);
   });
 
@@ -123,7 +123,7 @@ void main() {
 
     setUp(() {
       final world = World()..initialize();
-      Graphics3D.registerSchemas(world.context);
+      Graphics3D.registerDefinitions(world.context);
       scope = EditorScope(world: world, modules: const []);
       addTearDown(scope.dispose);
     });
@@ -132,6 +132,7 @@ void main() {
       scope: scope,
       path: 'assets/materials/stone.material.json',
       at: Vector3.zero(),
+      mode: SceneMode.threeD,
       surface: SurfacePoint(Vector3.zero(), Vector3(0, -1, 0), onto: onto),
       place: (_, _) => throw StateError('a material makes nothing'),
     );
@@ -139,16 +140,16 @@ void main() {
     test('on a shape: its material file, one undo step', () {
       final cube = scope.world.createEntityWithComponents([
         TransformComponent(),
-        Cube3D(),
+        Cube3DComponent(),
       ], name: 'Crate');
       expect(BuiltInMaterialsModule.dropMaterial(drop(cube)), isNull);
       expect(
-        cube.getComponent<Primitive3D>()!.material,
+        cube.getComponent<Primitive3DComponent>()!.material,
         'assets/materials/stone.material.json',
       );
       expect(scope.history.undoEntries, hasLength(1));
       scope.history.undo();
-      expect(cube.getComponent<Primitive3D>()!.material, isEmpty);
+      expect(cube.getComponent<Primitive3DComponent>()!.material, isEmpty);
     });
 
     test('on a model: drawn with it all over; on nothing: nothing', () {
